@@ -113,6 +113,15 @@ The export writes one JSONL file per manifest definition type under
 format to mirror to cold storage or publish as open metadata where licensing
 allows.
 
+## Check archive health
+
+```bash
+python3 scripts/healthcheck.py
+```
+
+The health check verifies the latest manifest snapshot, extracted SQLite file,
+local catalogue, offline export bundle, and public page archive metadata.
+
 ## Run the clean-room simulation scaffold
 
 ```bash

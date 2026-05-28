@@ -83,6 +83,12 @@ Create an offline JSONL export bundle:
 python3 scripts/export_catalog.py --zip
 ```
 
+Check local archive health:
+
+```bash
+python3 scripts/healthcheck.py
+```
+
 ## Repository layout
 
 - `scripts/archive_manifest.py` - public manifest snapshot tool.
@@ -92,6 +98,8 @@ python3 scripts/export_catalog.py --zip
   normalized local catalogue.
 - `scripts/export_catalog.py` - exports the local catalogue as JSON/JSONL
   bundles for offline mirrors.
+- `scripts/healthcheck.py` - verifies local snapshots, catalogue, exports, and
+  page archives.
 - `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
   catalogue.
 - `deploy/systemd/` - Linux service template for the catalogue API.

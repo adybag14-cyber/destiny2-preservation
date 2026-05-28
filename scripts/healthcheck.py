@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Validate the local preservation archive state."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+
+
+DEFAULT_MANIFEST_LATEST = Path("storage/manifests/latest.json")
+DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
+DEFAULT_EXPORTS = Path("storage/exports")
+DEFAULT_PAGES_LATEST = Path("storage/pages/latest.json")
+
+
+def check_manifest(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"ok": False, "error": f"missing manifest snapshot metadata: {path}"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    downloads = data.get("downloads") if isinstance(data.get("downloads"), list) else []
+    existing_downloads = 0
+    existing_sqlite = 0
+    for download in downloads:
+        if not isinstance(download, dict):
+            continue
+        if Path(str(download.get("path", ""))).exists():
+            existing_downloads += 1
+        extracted = download.get("extracted")
+        if isinstance(extracted, dict) and Path(str(extracted.get("sqlite_path", ""))).exists():
+            existing_sqlite += 1
+    return {
+        "ok": bool(data.get("version")) and existing_sqlite > 0,
+        "version": data.get("version"),
+        "downloads": len(downloads),
+        "existing_downloads": existing_downloads,
+        "existing_sqlite": existing_sqlite,
+    }
+
+
+def check_catalog(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"ok": False, "error": f"missing catalogue: {path}"}
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        definitions = conn.execute("select count(*) from definitions").fetchone()[0]
+        entity_types = conn.execute("select count(distinct entity_type) from definitions").fetchone()[0]
+        snapshots = conn.execute("select count(*) from snapshots").fetchone()[0]
+    finally:
+        conn.close()
+    return {
+        "ok": definitions > 0 and entity_types > 0 and snapshots > 0,
+        "definitions": definitions,
+        "entity_types": entity_types,
+        "snapshots": snapshots,
+    }
+
+
+def check_exports(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"ok": False, "error": f"missing exports directory: {path}"}
+    bundles = [entry for entry in path.iterdir() if entry.is_dir()]
+    archives = sorted(path.glob("*.zip"))
+    jsonl_files = sum(1 for bundle in bundles for _ in bundle.glob("definitions/*.jsonl"))
+    return {
+        "ok": jsonl_files > 0 or bool(archives),
+        "bundle_dirs": len(bundles),
+        "zip_archives": len(archives),
+        "jsonl_files": jsonl_files,
+    }
+
+
+def check_pages(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"ok": False, "error": f"missing page snapshot metadata: {path}"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    pages = data.get("pages") if isinstance(data.get("pages"), list) else []
+    existing = 0
+    for page in pages:
+        if isinstance(page, dict) and Path(str(page.get("path", ""))).exists():
+            existing += 1
+    return {
+        "ok": len(pages) > 0 and existing == len(pages),
+        "pages": len(pages),
+        "existing_pages": existing,
+    }
+
+
+def run_healthcheck(args: argparse.Namespace) -> dict[str, Any]:
+    checks = {
+        "manifest": check_manifest(Path(args.manifest_latest)),
+        "catalog": check_catalog(Path(args.catalog)),
+        "exports": check_exports(Path(args.exports_dir)),
+        "pages": check_pages(Path(args.pages_latest)),
+    }
+    return {
+        "ok": all(check.get("ok") for check in checks.values()),
+        "checks": checks,
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Validate local preservation archive state.")
+    parser.add_argument("--manifest-latest", default=str(DEFAULT_MANIFEST_LATEST))
+    parser.add_argument("--catalog", default=str(DEFAULT_CATALOG))
+    parser.add_argument("--exports-dir", default=str(DEFAULT_EXPORTS))
+    parser.add_argument("--pages-latest", default=str(DEFAULT_PAGES_LATEST))
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        result = run_healthcheck(args)
+    except Exception as exc:
+        print(f"healthcheck: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

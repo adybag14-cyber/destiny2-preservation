@@ -1,4 +1,4 @@
-.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog serve-catalog serve-cleanroom test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog serve-catalog serve-cleanroom healthcheck test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
@@ -23,6 +23,9 @@ serve-catalog:
 
 serve-cleanroom:
 	python3 scripts/serve_cleanroom.py
+
+healthcheck:
+	python3 scripts/healthcheck.py
 
 test:
 	python3 -m unittest discover -s tests
