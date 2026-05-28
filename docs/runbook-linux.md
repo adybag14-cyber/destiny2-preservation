@@ -126,6 +126,17 @@ The export writes one JSONL file per manifest definition type under
 archive. This is the simplest format to mirror to cold storage or publish as
 open metadata where licensing allows.
 
+## Build a static mirror
+
+```bash
+python3 scripts/build_static_mirror.py build
+python3 scripts/build_static_mirror.py verify storage/mirrors/MIRROR_NAME
+```
+
+The mirror directory contains a static `index.html`, a checksum manifest, and a
+`files/` tree with copied public archive artifacts. Serve that directory with
+nginx, Caddy, Apache, or a simple file browser.
+
 ## Diff two catalogues
 
 ```bash
@@ -148,6 +159,8 @@ SHA-256 integrity ledger.
 
 The integrity ledger excludes mutable clean-room state by default. Backups still
 include `storage/cleanroom/` so local simulation progress can be migrated.
+Generated static mirrors are excluded because they duplicate rebuildable
+artifacts.
 
 ## Create and verify a cold-storage backup
 

@@ -110,6 +110,16 @@ python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDD
 The integrity ledger is for immutable archive artifacts and excludes mutable
 clean-room state by default. ZIP backups include clean-room state.
 
+Build a static offline mirror that can be hosted without Python:
+
+```bash
+python3 scripts/build_static_mirror.py build
+python3 scripts/build_static_mirror.py verify storage/mirrors/MIRROR_NAME
+```
+
+Static mirrors are generated under `storage/mirrors/` and are excluded from
+integrity ledgers and backups because they duplicate rebuildable artifacts.
+
 ## Repository layout
 
 - `CONTRIBUTING.md` - contribution rules for lawful preservation work.
@@ -126,12 +136,15 @@ clean-room state by default. ZIP backups include clean-room state.
 - `scripts/integrity.py` - creates and verifies SHA-256 ledgers for storage.
 - `scripts/backup_archive.py` - packs, verifies, and restores storage ZIP
   backups.
+- `scripts/build_static_mirror.py` - creates checksum-indexed static mirrors for
+  offline hosting.
 - `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
   catalogue.
 - `deploy/systemd/` - Linux service template for the catalogue API.
   Also includes a daily refresh timer for unattended home-server archival.
 - `docs/legal-boundaries.md` - explicit lines this project will not cross.
 - `docs/architecture.md` - preservation system shape.
+- `docs/static-mirror.md` - static offline mirror workflow.
 - `docs/roadmap.md` - staged preservation plan.
 - `docs/runbook-linux.md` - basic Linux home-server workflow.
 - `web/` - dependency-free catalogue browser served by `serve_catalog.py`.

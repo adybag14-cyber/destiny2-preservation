@@ -23,6 +23,7 @@
   reference index added.
 - Add a manifest diff tool. Initial catalogue-to-catalogue diff added.
 - Export static JSON bundles.
+- Build static checksum-indexed mirror bundles for simple offline hosting.
 
 ## Phase 3: Public web archive
 

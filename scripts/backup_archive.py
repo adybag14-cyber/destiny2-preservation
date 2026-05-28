@@ -16,7 +16,7 @@ from typing import Any, Iterable
 DEFAULT_ROOT = Path("storage")
 DEFAULT_BACKUP_DIR = Path("storage/backups")
 BACKUP_MANIFEST_NAME = "PRESERVATION-BACKUP-MANIFEST.json"
-EXCLUDE_PREFIXES = ("backups/",)
+EXCLUDE_PREFIXES = ("backups/", "mirrors/")
 
 
 def utc_stamp() -> str:

@@ -55,6 +55,10 @@ The first API is a dependency-free Python HTTP service over the local catalogue.
 It should remain read-only and deterministic: if the archived snapshot does not
 change, API results should not change.
 
+Static mirror bundles are generated from the same archived artifacts. They copy
+selected immutable files into a checksum-indexed directory with a plain HTML
+index so an archive can still be browsed when Python services are not running.
+
 ## 4. Clean-room simulation
 
 Long-term gameplay preservation should be a clean-room project:

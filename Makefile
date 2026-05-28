@@ -1,4 +1,4 @@
-.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog integrity-create integrity-verify pack-archive serve-catalog serve-cleanroom healthcheck test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog static-mirror verify-static-mirror integrity-create integrity-verify pack-archive serve-catalog serve-cleanroom healthcheck test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
@@ -20,6 +20,12 @@ export-catalog:
 
 diff-catalog:
 	python3 scripts/diff_catalog.py storage/catalog/catalog.sqlite storage/catalog/catalog.sqlite --summary-only
+
+static-mirror:
+	python3 scripts/build_static_mirror.py build
+
+verify-static-mirror:
+	python3 scripts/build_static_mirror.py verify "$$(python3 -c 'import json; print(json.load(open("storage/mirrors/latest.json"))["mirror_dir"])')"
 
 integrity-create:
 	python3 scripts/integrity.py create

@@ -36,7 +36,7 @@ class IntegrityBackupTests(unittest.TestCase):
             manifest = integrity.create_manifest(
                 storage,
                 manifest_path,
-                exclude_prefixes=("backups/", "cleanroom/", "integrity/"),
+                exclude_prefixes=("backups/", "cleanroom/", "integrity/", "mirrors/"),
             )
             self.assertEqual(manifest["file_count"], 1)
 
@@ -56,6 +56,8 @@ class IntegrityBackupTests(unittest.TestCase):
             (storage / "catalog" / "catalog.sqlite").write_bytes(b"catalog bytes")
             (storage / "pages").mkdir()
             (storage / "pages" / "latest.json").write_text('{"pages": []}\n', encoding="utf-8")
+            (storage / "mirrors").mkdir()
+            (storage / "mirrors" / "generated-copy.json").write_text('{"ignored": true}\n', encoding="utf-8")
 
             archive_path = temp / "backup.zip"
             packed = backup_archive.pack_archive(storage, archive_path)
