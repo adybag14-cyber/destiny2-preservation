@@ -66,3 +66,29 @@ curl 'http://127.0.0.1:8765/definitions?type=DestinyInventoryItemDefinition&q=ha
 The API is intentionally read-only. It serves archived public metadata for
 preservation tools; it is not a compatibility layer for the retail Destiny 2
 client.
+
+## Run the API with Docker Compose
+
+```bash
+docker compose up --build catalog-api
+```
+
+This mounts `./storage` read-only into the container. Build the catalogue on the
+host first with `python3 scripts/build_catalog.py`.
+
+## Run the API with systemd
+
+For a persistent Linux host, use `deploy/systemd/d2-preservation-api.service`.
+The unit assumes the repository lives at `/opt/d2-preservation` and the service
+user is `d2preserve`; see `deploy/systemd/README.md`.
+
+## Export an offline mirror bundle
+
+```bash
+python3 scripts/export_catalog.py --zip
+```
+
+The export writes one JSONL file per manifest definition type under
+`storage/exports/` and optionally creates a ZIP archive. This is the simplest
+format to mirror to cold storage or publish as open metadata where licensing
+allows.

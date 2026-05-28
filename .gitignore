@@ -7,6 +7,8 @@ __pycache__/
 storage/downloads/*
 storage/manifests/*
 storage/catalog/*
+storage/exports/*
 !storage/downloads/.gitkeep
 !storage/manifests/.gitkeep
 !storage/catalog/.gitkeep
+!storage/exports/.gitkeep

@@ -58,13 +58,28 @@ Useful endpoints:
 - `GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon`
 - `GET /definitions/DestinyInventoryItemDefinition/3655393761`
 
+Container path:
+
+```bash
+docker compose up --build catalog-api
+```
+
+Create an offline JSONL export bundle:
+
+```bash
+python3 scripts/export_catalog.py --zip
+```
+
 ## Repository layout
 
 - `scripts/archive_manifest.py` - public manifest snapshot tool.
 - `scripts/build_catalog.py` - converts archived manifest SQLite files into a
   normalized local catalogue.
+- `scripts/export_catalog.py` - exports the local catalogue as JSON/JSONL
+  bundles for offline mirrors.
 - `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
   catalogue.
+- `deploy/systemd/` - Linux service template for the catalogue API.
 - `docs/legal-boundaries.md` - explicit lines this project will not cross.
 - `docs/architecture.md` - preservation system shape.
 - `docs/roadmap.md` - staged preservation plan.

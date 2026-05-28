@@ -21,6 +21,7 @@ def load_script(name: str):
 
 
 build_catalog = load_script("build_catalog")
+export_catalog = load_script("export_catalog")
 serve_catalog = load_script("serve_catalog")
 
 
@@ -107,7 +108,19 @@ class CatalogTests(unittest.TestCase):
             finally:
                 conn.close()
 
+            export_result = export_catalog.export_catalog(catalog_path, temp / "exports", zip_bundle=True)
+            self.assertEqual(export_result["definition_count"], 1)
+            self.assertEqual(export_result["definition_files"], 1)
+            self.assertTrue(Path(export_result["archive_path"]).exists())
+
+            jsonl_path = (
+                Path(export_result["bundle_dir"])
+                / "definitions"
+                / "DestinyInventoryItemDefinition.jsonl"
+            )
+            record = json.loads(jsonl_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(record["name"], "Titan Test Cannon")
+
 
 if __name__ == "__main__":
     unittest.main()
-
