@@ -22,6 +22,7 @@ sudo systemctl enable --now d2-preservation-api.service
 
 ```bash
 curl http://127.0.0.1:8765/health
+curl http://127.0.0.1:8765/metrics
 curl http://127.0.0.1:8765/stats
 ```
 
@@ -39,6 +40,12 @@ The clean-room service stores original local simulation state under
   --port 8770 \
   --world /opt/d2-preservation/data/cleanroom/world.json \
   --state /opt/d2-preservation/storage/cleanroom/state.json
+```
+
+Probe clean-room metrics:
+
+```bash
+curl http://127.0.0.1:8770/metrics
 ```
 
 ## Install refresh timer

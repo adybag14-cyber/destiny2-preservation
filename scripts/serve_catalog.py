@@ -295,6 +295,62 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
+def metric_line(name: str, value: int | float, description: str) -> list[str]:
+    return [
+        f"# HELP {name} {description}",
+        f"# TYPE {name} gauge",
+        f"{name} {value}",
+    ]
+
+
+def catalog_metrics(conn: sqlite3.Connection) -> str:
+    catalog_stats = stats(conn)
+    lines: list[str] = []
+    lines.extend(
+        metric_line(
+            "d2_preservation_definitions",
+            int(catalog_stats["definition_count"]),
+            "Archived manifest definitions in the local catalogue.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_preservation_entity_types",
+            int(catalog_stats["entity_type_count"]),
+            "Distinct definition entity types in the local catalogue.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_preservation_references",
+            int(catalog_stats["reference_count"]),
+            "Generated definition hash references in the local catalogue.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_preservation_resolved_references",
+            int(catalog_stats["resolved_reference_count"]),
+            "Generated definition references resolved to known target definitions.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_preservation_snapshots",
+            len(catalog_stats["snapshots"]),
+            "Archived manifest snapshots represented in the local catalogue.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_preservation_fts_enabled",
+            1 if catalog_stats["fts_enabled"] else 0,
+            "Whether SQLite full-text search is enabled for the local catalogue.",
+        )
+    )
+    return "\n".join(lines) + "\n"
+
+
 def api_index() -> dict[str, Any]:
     return {
         "name": "Destiny 2 Preservation Catalogue API",
@@ -302,6 +358,7 @@ def api_index() -> dict[str, Any]:
         "endpoints": [
             "GET /ui",
             "GET /health",
+            "GET /metrics",
             "GET /stats",
             "GET /snapshots",
             "GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon&limit=25",
@@ -350,6 +407,10 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json({"ok": True})
+            return
+
+        if path == "/metrics":
+            self.write_text(catalog_metrics(conn), "text/plain; version=0.0.4; charset=utf-8")
             return
 
         if path == "/stats":
@@ -434,6 +495,16 @@ class CatalogHandler(BaseHTTPRequestHandler):
         data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "http://localhost")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def write_text(self, payload: str, content_type: str, status: HTTPStatus = HTTPStatus.OK) -> None:
+        data = payload.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
         self.send_header("Access-Control-Allow-Origin", "http://localhost")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data)))

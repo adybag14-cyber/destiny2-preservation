@@ -39,6 +39,7 @@ Implementation should use only:
 original local state under `storage/cleanroom/state.json`:
 
 - `GET /health`
+- `GET /metrics`
 - `GET /world`
 - `GET /activities`
 - `GET /activities/{id}`

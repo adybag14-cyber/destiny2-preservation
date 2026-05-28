@@ -68,6 +68,7 @@ Open the local browser UI at `http://127.0.0.1:8765/ui`.
 Useful endpoints:
 
 - `GET /health`
+- `GET /metrics`
 - `GET /stats`
 - `GET /snapshots`
 - `GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon`
@@ -176,6 +177,10 @@ curl -X POST http://127.0.0.1:8770/profiles \
   -H 'Content-Type: application/json' \
   -d '{"display_name":"Local Archivist"}'
 ```
+
+Useful clean-room endpoints include `GET /health`, `GET /metrics`,
+`GET /state`, `POST /profiles`, `POST /profiles/{id}/sessions`, and
+`POST /sessions/{id}/complete`.
 
 Container path:
 

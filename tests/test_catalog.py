@@ -165,6 +165,10 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(stats["definition_count"], 2)
                 self.assertEqual(stats["reference_count"], 1)
 
+                metrics = serve_catalog.catalog_metrics(conn)
+                self.assertIn("d2_preservation_definitions 2", metrics)
+                self.assertIn("d2_preservation_references 1", metrics)
+
                 rows = serve_catalog.search_definitions(
                     conn,
                     entity_type="DestinyInventoryItemDefinition",
@@ -240,6 +244,22 @@ class CatalogTests(unittest.TestCase):
         activity = serve_cleanroom.activity_by_id(world, "arena-001")
         self.assertIsNotNone(activity)
         self.assertEqual(activity["display_name"], "Fireteam Arena")
+
+        metrics = serve_cleanroom.cleanroom_metrics(
+            world,
+            {
+                "profiles": [{"id": "profile-1"}],
+                "sessions": [
+                    {"id": "session-1", "status": "active"},
+                    {"id": "session-2", "status": "completed"},
+                ],
+                "events": [{"sequence": 1}, {"sequence": 2}],
+            },
+        )
+        self.assertIn("d2_cleanroom_world_activities 2", metrics)
+        self.assertIn("d2_cleanroom_profiles 1", metrics)
+        self.assertIn("d2_cleanroom_sessions_active 1", metrics)
+        self.assertIn("d2_cleanroom_sessions_completed 1", metrics)
 
     def test_bungie_news_url_builder(self) -> None:
         url = archive_bungie_news.news_url("0", include_body=True, category_filter="Destiny")

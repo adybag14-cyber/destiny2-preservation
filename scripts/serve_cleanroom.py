@@ -51,6 +51,7 @@ def api_index() -> dict[str, Any]:
         "scope": "original-data mechanics sandbox; no retail client compatibility",
         "endpoints": [
             "GET /health",
+            "GET /metrics",
             "GET /world",
             "GET /activities",
             "GET /activities/{id}",
@@ -65,6 +66,71 @@ def api_index() -> dict[str, Any]:
             "POST /sessions/{id}/complete",
         ],
     }
+
+
+def metric_line(name: str, value: int | float, description: str) -> list[str]:
+    return [
+        f"# HELP {name} {description}",
+        f"# TYPE {name} gauge",
+        f"{name} {value}",
+    ]
+
+
+def cleanroom_metrics(world: dict[str, Any], state: dict[str, Any]) -> str:
+    sessions = [session for session in state.get("sessions", []) if isinstance(session, dict)]
+    active_sessions = sum(1 for session in sessions if session.get("status") == "active")
+    completed_sessions = sum(1 for session in sessions if session.get("status") == "completed")
+    lines: list[str] = []
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_world_activities",
+            len(world.get("activities", [])),
+            "Original clean-room activities available in the local world.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_world_items",
+            len(world.get("items", [])),
+            "Original clean-room items available in the local world.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_profiles",
+            len(state.get("profiles", [])),
+            "Local clean-room simulation profiles.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_sessions",
+            len(sessions),
+            "Local clean-room simulation sessions.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_sessions_active",
+            active_sessions,
+            "Active local clean-room simulation sessions.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_sessions_completed",
+            completed_sessions,
+            "Completed local clean-room simulation sessions.",
+        )
+    )
+    lines.extend(
+        metric_line(
+            "d2_cleanroom_events",
+            len(state.get("events", [])),
+            "Local clean-room simulation event log entries.",
+        )
+    )
+    return "\n".join(lines) + "\n"
 
 
 class CleanroomHandler(BaseHTTPRequestHandler):
@@ -97,6 +163,13 @@ class CleanroomHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json({"ok": True})
+            return
+
+        if path == "/metrics":
+            self.write_text(
+                cleanroom_metrics(world, store.load()),
+                "text/plain; version=0.0.4; charset=utf-8",
+            )
             return
 
         if path == "/world":
@@ -203,6 +276,16 @@ class CleanroomHandler(BaseHTTPRequestHandler):
         data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "http://localhost")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def write_text(self, payload: str, content_type: str, status: HTTPStatus = HTTPStatus.OK) -> None:
+        data = payload.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
         self.send_header("Access-Control-Allow-Origin", "http://localhost")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data)))

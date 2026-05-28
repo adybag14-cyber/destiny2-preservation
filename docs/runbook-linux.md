@@ -85,6 +85,7 @@ Probe the API from another shell:
 
 ```bash
 curl http://127.0.0.1:8765/health
+curl http://127.0.0.1:8765/metrics
 curl http://127.0.0.1:8765/stats
 curl 'http://127.0.0.1:8765/definitions?type=DestinyInventoryItemDefinition&q=hand%20cannon&limit=5'
 curl 'http://127.0.0.1:8765/definitions/DestinyInventoryItemDefinition/3655393761/referenced-by?limit=5'
@@ -188,6 +189,7 @@ Probe it from another shell:
 
 ```bash
 curl http://127.0.0.1:8770/world
+curl http://127.0.0.1:8770/metrics
 curl http://127.0.0.1:8770/activities
 curl -X POST http://127.0.0.1:8770/profiles \
   -H 'Content-Type: application/json' \

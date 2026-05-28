@@ -48,6 +48,7 @@ Expose local read-only endpoints for tools:
 - Full-text search.
 - Diff between manifest versions.
 - Export bundles for offline mirrors.
+- Metrics for simple home-server monitoring.
 
 This API is for archives, not retail-client compatibility.
 
