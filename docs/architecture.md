@@ -47,6 +47,7 @@ from a source definition and reverse links back to referenced definitions.
 Expose local read-only endpoints for tools:
 
 - Snapshot inventory.
+- Archive artifact inventory.
 - Definition lookup.
 - Definition reference lookup.
 - Full-text search.

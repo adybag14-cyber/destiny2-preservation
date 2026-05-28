@@ -26,6 +26,7 @@ sudo systemctl enable --now d2-preservation-api.service
 ```bash
 curl http://127.0.0.1:8765/health
 curl http://127.0.0.1:8765/metrics
+curl http://127.0.0.1:8765/archive-index
 curl http://127.0.0.1:8765/stats
 ```
 

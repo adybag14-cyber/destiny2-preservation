@@ -14,6 +14,7 @@ class SystemdUnitTests(unittest.TestCase):
         self.assertIn("scripts/serve_catalog.py", unit)
         self.assertIn("--host 127.0.0.1", unit)
         self.assertIn("--port 8765", unit)
+        self.assertIn("--archive-index /opt/d2-preservation/storage/archive-index/latest.json", unit)
         self.assertIn("ProtectSystem=strict", unit)
 
     def test_cleanroom_unit_has_writable_state_path(self) -> None:

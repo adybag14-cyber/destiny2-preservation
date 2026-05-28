@@ -69,6 +69,8 @@ Useful endpoints:
 
 - `GET /health`
 - `GET /metrics`
+- `GET /archive-index`
+- `GET /archive-index/artifacts?role=manifest_world_sqlite`
 - `GET /stats`
 - `GET /snapshots`
 - `GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon`

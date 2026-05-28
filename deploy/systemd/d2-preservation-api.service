@@ -9,7 +9,7 @@ User=d2preserve
 Group=d2preserve
 WorkingDirectory=/opt/d2-preservation
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/serve_catalog.py --host 127.0.0.1 --port 8765 --catalog /opt/d2-preservation/storage/catalog/catalog.sqlite
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/serve_catalog.py --host 127.0.0.1 --port 8765 --catalog /opt/d2-preservation/storage/catalog/catalog.sqlite --archive-index /opt/d2-preservation/storage/archive-index/latest.json
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

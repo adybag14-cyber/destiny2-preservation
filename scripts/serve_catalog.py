@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 
 DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
+DEFAULT_ARCHIVE_INDEX = Path("storage/archive-index/latest.json")
 DEFAULT_STATIC_DIR = Path("web")
 MAX_LIMIT = 250
 
@@ -77,6 +78,47 @@ def parse_offset(values: dict[str, list[str]]) -> int:
 def parse_bool(values: dict[str, list[str]], key: str, default: bool = False) -> bool:
     raw = values.get(key, [str(default).lower()])[0].lower()
     return raw in {"1", "true", "yes", "on"}
+
+
+def load_archive_index(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        raise RuntimeError(f"Archive index does not exist: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError("Archive index must contain a JSON object")
+    return data
+
+
+def archive_index_summary(path: Path) -> dict[str, Any]:
+    index = load_archive_index(path)
+    return {
+        "schema_version": index.get("schema_version"),
+        "created_at": index.get("created_at"),
+        "summary": index.get("summary", {}),
+        "latest": index.get("latest", {}),
+        "snapshots": index.get("snapshots", {}),
+    }
+
+
+def archive_index_artifacts(
+    path: Path,
+    role: str | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    index = load_archive_index(path)
+    artifacts = index.get("artifacts") if isinstance(index.get("artifacts"), list) else []
+    filtered = [
+        artifact
+        for artifact in artifacts
+        if isinstance(artifact, dict) and (role is None or artifact.get("role") == role)
+    ]
+    return {
+        "total": len(filtered),
+        "limit": limit,
+        "offset": offset,
+        "artifacts": filtered[offset : offset + limit],
+    }
 
 
 def row_summary(row: sqlite3.Row, include_json: bool = False) -> dict[str, Any]:
@@ -359,6 +401,8 @@ def api_index() -> dict[str, Any]:
             "GET /ui",
             "GET /health",
             "GET /metrics",
+            "GET /archive-index",
+            "GET /archive-index/artifacts?role=manifest_world_sqlite",
             "GET /stats",
             "GET /snapshots",
             "GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon&limit=25",
@@ -411,6 +455,28 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
         if path == "/metrics":
             self.write_text(catalog_metrics(conn), "text/plain; version=0.0.4; charset=utf-8")
+            return
+
+        archive_index_path: Path = self.server.archive_index_path  # type: ignore[attr-defined]
+        if path == "/archive-index":
+            try:
+                self.write_json(archive_index_summary(archive_index_path))
+            except RuntimeError as exc:
+                self.write_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            return
+
+        if path == "/archive-index/artifacts":
+            try:
+                self.write_json(
+                    archive_index_artifacts(
+                        archive_index_path,
+                        query.get("role", [None])[0],
+                        parse_limit(query),
+                        parse_offset(query),
+                    )
+                )
+            except RuntimeError as exc:
+                self.write_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
             return
 
         if path == "/stats":
@@ -518,6 +584,7 @@ class CatalogHandler(BaseHTTPRequestHandler):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Serve the local Destiny 2 preservation catalogue.")
     parser.add_argument("--catalog", default=str(DEFAULT_CATALOG), help="Catalogue SQLite path.")
+    parser.add_argument("--archive-index", default=str(DEFAULT_ARCHIVE_INDEX), help="Archive inventory index path.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host.")
     parser.add_argument("--port", type=int, default=8765, help="Bind port.")
     parser.add_argument("--static-dir", default=str(DEFAULT_STATIC_DIR), help="Static UI directory.")
@@ -536,6 +603,7 @@ def main() -> int:
 
     server = ThreadingHTTPServer((args.host, args.port), CatalogHandler)
     server.catalog_path = Path(args.catalog)  # type: ignore[attr-defined]
+    server.archive_index_path = Path(args.archive_index)  # type: ignore[attr-defined]
     server.static_dir = None if args.no_ui else Path(args.static_dir)  # type: ignore[attr-defined]
     print(f"Serving {args.catalog} on http://{args.host}:{args.port}", flush=True)
     try:

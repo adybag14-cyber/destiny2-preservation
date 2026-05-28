@@ -238,6 +238,48 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(diff["summary"]["changed"], 1)
             self.assertEqual(diff["changed"][0]["head"]["name"], "Titan Test Cannon Mk II")
 
+            archive_index_path = temp / "archive-index.json"
+            archive_index_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "created_at": "2026-05-28T00:00:00+00:00",
+                        "summary": {
+                            "artifact_count": 2,
+                            "roles": {"manifest_latest": 1, "manifest_world_sqlite": 1},
+                            "total_bytes": 12,
+                        },
+                        "latest": {"manifest_version": "test-version"},
+                        "snapshots": {"manifests": [], "pages": [], "news": []},
+                        "artifacts": [
+                            {
+                                "path": "manifests/latest.json",
+                                "role": "manifest_latest",
+                                "bytes": 4,
+                                "sha256": "a",
+                            },
+                            {
+                                "path": "manifests/v1/en.sqlite",
+                                "role": "manifest_world_sqlite",
+                                "bytes": 8,
+                                "sha256": "b",
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            index_summary = serve_catalog.archive_index_summary(archive_index_path)
+            self.assertEqual(index_summary["summary"]["artifact_count"], 2)
+            index_artifacts = serve_catalog.archive_index_artifacts(
+                archive_index_path,
+                role="manifest_world_sqlite",
+                limit=10,
+                offset=0,
+            )
+            self.assertEqual(index_artifacts["total"], 1)
+            self.assertEqual(index_artifacts["artifacts"][0]["path"], "manifests/v1/en.sqlite")
+
     def test_cleanroom_world_loads(self) -> None:
         world = serve_cleanroom.load_world(ROOT / "data" / "cleanroom" / "world.json")
         self.assertEqual(world["world_id"], "archive-sandbox")
