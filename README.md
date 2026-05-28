@@ -98,6 +98,7 @@ Check local archive health:
 
 ```bash
 python3 scripts/integrity.py create
+python3 scripts/build_archive_index.py build
 python3 scripts/healthcheck.py
 ```
 
@@ -109,7 +110,8 @@ python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDD
 ```
 
 The integrity ledger is for immutable archive artifacts and excludes mutable
-clean-room state by default. ZIP backups include clean-room state.
+clean-room state and generated archive indexes by default. ZIP backups include
+clean-room state.
 
 Build a static offline mirror that can be hosted without Python:
 
@@ -134,6 +136,8 @@ integrity ledgers and backups because they duplicate rebuildable artifacts.
   bundles for offline mirrors.
 - `scripts/healthcheck.py` - verifies local snapshots, catalogue, exports, and
   page archives.
+- `scripts/build_archive_index.py` - creates a JSON/HTML inventory of archived
+  artifacts and verifies listed checksums.
 - `scripts/integrity.py` - creates and verifies SHA-256 ledgers for storage.
 - `scripts/backup_archive.py` - packs, verifies, and restores storage ZIP
   backups.

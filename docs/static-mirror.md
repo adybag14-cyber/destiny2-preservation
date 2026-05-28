@@ -3,8 +3,8 @@
 The static mirror builder creates a self-contained directory that can be served
 by nginx, Caddy, Apache, a file browser, or removable media. It copies the
 latest public archive metadata, manifest files, catalogue export files, public
-page snapshots, integrity ledger, project documentation, and original
-clean-room world data into one checksum-indexed bundle.
+page snapshots, archive index, integrity ledger, project documentation, and
+original clean-room world data into one checksum-indexed bundle.
 
 Build a mirror:
 

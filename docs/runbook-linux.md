@@ -114,7 +114,7 @@ For unattended refreshes, install
 `deploy/systemd/d2-preservation-refresh.service` and
 `deploy/systemd/d2-preservation-refresh.timer`. The timer refreshes public
 snapshots daily, rebuilds the local catalogue, exports a ZIP mirror, and runs
-the healthcheck.
+the archive index and healthcheck.
 
 ## Export an offline mirror bundle
 
@@ -151,17 +151,18 @@ removed, or changed between preserved manifest versions.
 
 ```bash
 python3 scripts/integrity.py create
+python3 scripts/build_archive_index.py build
 python3 scripts/healthcheck.py
 ```
 
 The health check verifies the latest manifest snapshot, extracted SQLite file,
-local catalogue, offline export bundle, public page archive metadata, and
-SHA-256 integrity ledger.
+archive inventory index, local catalogue, offline export bundle, public page
+archive metadata, and SHA-256 integrity ledger.
 
 The integrity ledger excludes mutable clean-room state by default. Backups still
 include `storage/cleanroom/` so local simulation progress can be migrated.
-Generated static mirrors are excluded because they duplicate rebuildable
-artifacts.
+Generated archive indexes and static mirrors are excluded because they duplicate
+rebuildable artifacts.
 
 ## Create and verify a cold-storage backup
 

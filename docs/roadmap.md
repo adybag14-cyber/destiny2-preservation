@@ -11,6 +11,7 @@
 - Snapshot `https://www.bungie.net/Platform/Destiny2/Manifest/`.
 - Download referenced world-content SQLite files by language.
 - Store checksums and fetch metadata.
+- Generate an archive inventory index across stored artifacts.
 - Add a manifest diff tool.
 
 ## Phase 2: Searchable local catalogue

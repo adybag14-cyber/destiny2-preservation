@@ -13,6 +13,7 @@ from typing import Any
 
 
 DEFAULT_MANIFEST_LATEST = Path("storage/manifests/latest.json")
+DEFAULT_ARCHIVE_INDEX = Path("storage/archive-index/latest.json")
 DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
 DEFAULT_EXPORTS = Path("storage/exports")
 DEFAULT_INTEGRITY_MANIFEST = Path("storage/integrity/latest.json")
@@ -53,6 +54,46 @@ def check_manifest(path: Path) -> dict[str, Any]:
         "downloads": len(downloads),
         "existing_downloads": existing_downloads,
         "existing_sqlite": existing_sqlite,
+    }
+
+
+def check_archive_index(root: Path, path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"ok": False, "error": f"missing archive index: {path}"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    artifacts = data.get("artifacts") if isinstance(data.get("artifacts"), list) else []
+    missing = []
+    mismatched = []
+    checked = 0
+    root = root.resolve()
+    for artifact in artifacts:
+        if not isinstance(artifact, dict):
+            continue
+        relative_path = str(artifact.get("path", ""))
+        artifact_path = (root / relative_path).resolve()
+        try:
+            artifact_path.relative_to(root)
+        except ValueError:
+            mismatched.append({"path": relative_path, "error": "path escapes storage root"})
+            continue
+        if not artifact_path.exists() or not artifact_path.is_file():
+            missing.append(relative_path)
+            continue
+        actual_bytes = artifact_path.stat().st_size
+        actual_sha256 = sha256_file(artifact_path)
+        if actual_bytes != int(artifact.get("bytes", -1)) or actual_sha256 != artifact.get("sha256"):
+            mismatched.append({"path": relative_path})
+        checked += 1
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    return {
+        "ok": bool(artifacts) and not missing and not mismatched and checked == len(artifacts),
+        "index_path": str(path),
+        "checked": checked,
+        "expected_artifacts": len(artifacts),
+        "summary_artifacts": summary.get("artifact_count"),
+        "total_bytes": summary.get("total_bytes"),
+        "missing": missing,
+        "mismatched": mismatched,
     }
 
 
@@ -176,6 +217,7 @@ def check_cleanroom(world_path: Path, state_path: Path) -> dict[str, Any]:
 def run_healthcheck(args: argparse.Namespace) -> dict[str, Any]:
     checks = {
         "manifest": check_manifest(Path(args.manifest_latest)),
+        "archive_index": check_archive_index(Path(args.storage_root), Path(args.archive_index)),
         "catalog": check_catalog(Path(args.catalog)),
         "cleanroom": check_cleanroom(Path(args.cleanroom_world), Path(args.cleanroom_state)),
         "exports": check_exports(Path(args.exports_dir)),
@@ -191,6 +233,7 @@ def run_healthcheck(args: argparse.Namespace) -> dict[str, Any]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Validate local preservation archive state.")
     parser.add_argument("--manifest-latest", default=str(DEFAULT_MANIFEST_LATEST))
+    parser.add_argument("--archive-index", default=str(DEFAULT_ARCHIVE_INDEX))
     parser.add_argument("--catalog", default=str(DEFAULT_CATALOG))
     parser.add_argument("--exports-dir", default=str(DEFAULT_EXPORTS))
     parser.add_argument("--storage-root", default="storage")

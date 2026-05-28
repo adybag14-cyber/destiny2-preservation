@@ -6,6 +6,7 @@ __pycache__/
 
 storage/downloads/*
 storage/manifests/*
+storage/archive-index/*
 storage/catalog/*
 storage/cleanroom/*
 storage/exports/*
@@ -16,6 +17,7 @@ storage/news/*
 storage/pages/*
 !storage/downloads/.gitkeep
 !storage/manifests/.gitkeep
+!storage/archive-index/.gitkeep
 !storage/catalog/.gitkeep
 !storage/cleanroom/.gitkeep
 !storage/exports/.gitkeep

@@ -1,4 +1,4 @@
-.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog static-mirror verify-static-mirror integrity-create integrity-verify pack-archive serve-catalog serve-cleanroom healthcheck test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog archive-index verify-archive-index export-catalog diff-catalog static-mirror verify-static-mirror integrity-create integrity-verify pack-archive serve-catalog serve-cleanroom healthcheck test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
@@ -14,6 +14,12 @@ archive-news:
 
 build-catalog:
 	python3 scripts/build_catalog.py
+
+archive-index:
+	python3 scripts/build_archive_index.py build
+
+verify-archive-index:
+	python3 scripts/build_archive_index.py verify
 
 export-catalog:
 	python3 scripts/export_catalog.py --zip

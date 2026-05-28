@@ -240,6 +240,12 @@ def collect_catalog_export_artifacts(collector: ArtifactCollector) -> None:
     collector.add(bundle_zip, "catalog_export_zip")
 
 
+def collect_archive_index_artifacts(collector: ArtifactCollector) -> None:
+    archive_index_root = collector.storage_root / "archive-index"
+    for filename in ("latest.json", "latest.html"):
+        collector.add(archive_index_root / filename, "archive_index")
+
+
 def collect_project_context(collector: ArtifactCollector, world_path: Path) -> None:
     collector.add(world_path, "cleanroom_world", destination="project/data/cleanroom/world.json")
     for relative in (
@@ -264,6 +270,7 @@ def collect_artifacts(
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]], str | None]:
     collector = ArtifactCollector(storage_root.resolve(), copy_files=copy_files)
     version = collect_manifest_artifacts(collector)
+    collect_archive_index_artifacts(collector)
     collect_catalog_export_artifacts(collector)
     collect_page_artifacts(collector)
     collect_news_artifacts(collector)

@@ -19,6 +19,10 @@ Every snapshot should record:
 - SHA-256 hash.
 - Local path.
 
+The generated archive index under `storage/archive-index/` summarizes every
+known storage artifact by role, size, SHA-256 hash, and snapshot metadata so
+long-running home archives can prove what they currently hold.
+
 ## 2. Catalogue
 
 Normalize archived data into queryable tables:
