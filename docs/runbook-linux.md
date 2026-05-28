@@ -161,7 +161,8 @@ python3 scripts/healthcheck.py
 
 The health check verifies the latest manifest snapshot, extracted SQLite file,
 archive inventory index, local catalogue, offline export bundle, public page
-archive metadata, and SHA-256 integrity ledger.
+archive metadata, per-snapshot byte counts and SHA-256 hashes, and the storage
+integrity ledger.
 
 The integrity ledger excludes mutable clean-room state by default. Backups still
 include `storage/cleanroom/` so local simulation progress can be migrated.

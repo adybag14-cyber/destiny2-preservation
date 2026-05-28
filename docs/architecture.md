@@ -18,6 +18,8 @@ Every snapshot should record:
 - Upstream version string when available.
 - SHA-256 hash.
 - Local path.
+- Byte counts and hashes should verify the stored local files, not only a
+  normalized in-memory representation.
 
 The generated archive index under `storage/archive-index/` summarizes every
 known storage artifact by role, size, SHA-256 hash, and snapshot metadata so

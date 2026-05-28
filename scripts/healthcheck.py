@@ -37,23 +37,61 @@ def check_manifest(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"ok": False, "error": f"missing manifest snapshot metadata: {path}"}
     data = json.loads(path.read_text(encoding="utf-8"))
+    missing = []
+    mismatched = []
+    manifest_path = Path(str(data.get("manifest_path", "")))
+    if not manifest_path.exists() or not manifest_path.is_file():
+        missing.append(str(manifest_path))
+    else:
+        expected_sha256 = str(data.get("manifest_sha256", ""))
+        if expected_sha256 and sha256_file(manifest_path) != expected_sha256:
+            mismatched.append({"path": str(manifest_path), "field": "manifest_sha256"})
     downloads = data.get("downloads") if isinstance(data.get("downloads"), list) else []
     existing_downloads = 0
     existing_sqlite = 0
     for download in downloads:
         if not isinstance(download, dict):
             continue
-        if Path(str(download.get("path", ""))).exists():
+        download_path = Path(str(download.get("path", "")))
+        if download_path.exists() and download_path.is_file():
             existing_downloads += 1
+            expected_bytes = download.get("bytes")
+            expected_sha256 = str(download.get("sha256", ""))
+            if (
+                expected_bytes is not None
+                and download_path.stat().st_size != int(expected_bytes)
+                or expected_sha256
+                and sha256_file(download_path) != expected_sha256
+            ):
+                mismatched.append({"path": str(download_path), "field": "download"})
+        else:
+            missing.append(str(download_path))
         extracted = download.get("extracted")
-        if isinstance(extracted, dict) and Path(str(extracted.get("sqlite_path", ""))).exists():
-            existing_sqlite += 1
+        if isinstance(extracted, dict):
+            sqlite_path = Path(str(extracted.get("sqlite_path", "")))
+            if sqlite_path.exists() and sqlite_path.is_file():
+                existing_sqlite += 1
+                expected_bytes = extracted.get("sqlite_bytes")
+                expected_sha256 = str(extracted.get("sqlite_sha256", ""))
+                if (
+                    expected_bytes is not None
+                    and sqlite_path.stat().st_size != int(expected_bytes)
+                    or expected_sha256
+                    and sha256_file(sqlite_path) != expected_sha256
+                ):
+                    mismatched.append({"path": str(sqlite_path), "field": "sqlite"})
+            else:
+                missing.append(str(sqlite_path))
     return {
-        "ok": bool(data.get("version")) and existing_sqlite > 0,
+        "ok": bool(data.get("version")) and existing_sqlite > 0 and not missing and not mismatched,
         "version": data.get("version"),
+        "manifest_path": str(manifest_path),
+        "manifest_sha256_ok": not any(item.get("field") == "manifest_sha256" for item in mismatched),
         "downloads": len(downloads),
         "existing_downloads": existing_downloads,
         "existing_sqlite": existing_sqlite,
+        "missing": missing,
+        "mismatched": mismatched,
     }
 
 
@@ -143,13 +181,31 @@ def check_pages(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     pages = data.get("pages") if isinstance(data.get("pages"), list) else []
     existing = 0
+    missing = []
+    mismatched = []
     for page in pages:
-        if isinstance(page, dict) and Path(str(page.get("path", ""))).exists():
+        if not isinstance(page, dict):
+            continue
+        page_path = Path(str(page.get("path", "")))
+        if page_path.exists() and page_path.is_file():
             existing += 1
+            expected_bytes = page.get("bytes")
+            expected_sha256 = str(page.get("sha256", ""))
+            if (
+                expected_bytes is not None
+                and page_path.stat().st_size != int(expected_bytes)
+                or expected_sha256
+                and sha256_file(page_path) != expected_sha256
+            ):
+                mismatched.append({"path": str(page_path)})
+        else:
+            missing.append(str(page_path))
     return {
-        "ok": len(pages) > 0 and existing == len(pages),
+        "ok": len(pages) > 0 and existing == len(pages) and not missing and not mismatched,
         "pages": len(pages),
         "existing_pages": existing,
+        "missing": missing,
+        "mismatched": mismatched,
     }
 
 

@@ -113,7 +113,8 @@ python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDD
 
 The integrity ledger is for immutable archive artifacts and excludes mutable
 clean-room state and generated archive indexes by default. ZIP backups include
-clean-room state.
+clean-room state. The healthcheck also verifies per-snapshot byte counts and
+SHA-256 hashes recorded by manifest and page archive metadata.
 
 Build a static offline mirror that can be hosted without Python:
 

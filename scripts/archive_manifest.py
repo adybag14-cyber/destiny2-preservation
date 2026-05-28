@@ -37,6 +37,17 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def safe_name(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", value.strip())
     return cleaned.strip("._") or "unknown"
@@ -198,6 +209,7 @@ def archive(args: argparse.Namespace) -> dict[str, Any]:
 
     manifest_file = snapshot_dir / "manifest.json"
     write_json(manifest_file, raw_manifest)
+    manifest_file_sha256 = sha256_file(manifest_file)
 
     paths = manifest_paths(raw_manifest)
     downloads: list[dict[str, Any]] = []
@@ -219,7 +231,8 @@ def archive(args: argparse.Namespace) -> dict[str, Any]:
         "source_url": MANIFEST_URL,
         "version": version,
         "manifest_path": str(manifest_file),
-        "manifest_sha256": sha256_bytes(raw_bytes),
+        "manifest_sha256": manifest_file_sha256,
+        "manifest_canonical_sha256": sha256_bytes(raw_bytes),
         "available_languages": sorted(paths),
         "downloads": downloads,
     }
