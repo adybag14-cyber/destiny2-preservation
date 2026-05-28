@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "world_id": "archive-sandbox",
+  "display_name": "Archive Sandbox",
+  "description": "Original clean-room test world for preservation mechanics experiments.",
+  "rules": {
+    "max_fireteam_size": 3,
+    "inventory_slots": 9,
+    "power_floor": 0,
+    "power_ceiling": 100
+  },
+  "activities": [
+    {
+      "id": "range-001",
+      "display_name": "Archive Range",
+      "activity_type": "training",
+      "recommended_players": 1,
+      "description": "Original test activity for movement, inventory, and encounter-state prototypes."
+    },
+    {
+      "id": "arena-001",
+      "display_name": "Fireteam Arena",
+      "activity_type": "cooperative",
+      "recommended_players": 3,
+      "description": "Original cooperative loop for clean-room encounter experiments."
+    }
+  ]
+}
+

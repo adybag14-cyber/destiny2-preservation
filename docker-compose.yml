@@ -16,6 +16,23 @@ services:
     volumes:
       - ./storage:/app/storage:ro
 
+  cleanroom-api:
+    build: .
+    container_name: d2-preservation-cleanroom-api
+    command:
+      - python3
+      - scripts/serve_cleanroom.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8770"
+      - --world
+      - data/cleanroom/world.json
+    ports:
+      - "8770:8770"
+    volumes:
+      - ./data:/app/data:ro
+
   postgres:
     image: postgres:16-alpine
     container_name: d2-preservation-postgres

@@ -92,3 +92,20 @@ The export writes one JSONL file per manifest definition type under
 `storage/exports/` and optionally creates a ZIP archive. This is the simplest
 format to mirror to cold storage or publish as open metadata where licensing
 allows.
+
+## Run the clean-room simulation scaffold
+
+```bash
+python3 scripts/serve_cleanroom.py --host 127.0.0.1 --port 8770
+```
+
+Probe it from another shell:
+
+```bash
+curl http://127.0.0.1:8770/world
+curl http://127.0.0.1:8770/activities
+```
+
+This service uses only original data from `data/cleanroom/world.json`. It is the
+place to grow future open-source mechanics experiments without targeting the
+retail client.

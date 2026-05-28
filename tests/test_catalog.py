@@ -23,6 +23,7 @@ def load_script(name: str):
 build_catalog = load_script("build_catalog")
 export_catalog = load_script("export_catalog")
 serve_catalog = load_script("serve_catalog")
+serve_cleanroom = load_script("serve_cleanroom")
 
 
 class CatalogTests(unittest.TestCase):
@@ -120,6 +121,13 @@ class CatalogTests(unittest.TestCase):
             )
             record = json.loads(jsonl_path.read_text(encoding="utf-8").strip())
             self.assertEqual(record["name"], "Titan Test Cannon")
+
+    def test_cleanroom_world_loads(self) -> None:
+        world = serve_cleanroom.load_world(ROOT / "data" / "cleanroom" / "world.json")
+        self.assertEqual(world["world_id"], "archive-sandbox")
+        activity = serve_cleanroom.activity_by_id(world, "arena-001")
+        self.assertIsNotNone(activity)
+        self.assertEqual(activity["display_name"], "Fireteam Arena")
 
 
 if __name__ == "__main__":

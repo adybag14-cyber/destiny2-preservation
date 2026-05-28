@@ -93,3 +93,20 @@ metadata, serves searchable archives to local tools, and can host clean-room
 simulation experiments using original/open assets.
 
 It is not an unauthorized Destiny 2 private server.
+
+## Clean-room simulation foundation
+
+The repo includes a tiny original-data simulation server scaffold:
+
+```bash
+python3 scripts/serve_cleanroom.py
+```
+
+It serves only data from `data/cleanroom/world.json`. This is a legal foundation
+for future mechanics experiments, not a retail-client protocol target.
+
+Container path:
+
+```bash
+docker compose up --build cleanroom-api
+```
