@@ -1,0 +1,23 @@
+[Unit]
+Description=Destiny 2 Preservation Clean-room Simulation API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=d2preserve
+Group=d2preserve
+WorkingDirectory=/opt/d2-preservation
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/serve_cleanroom.py --host 127.0.0.1 --port 8770 --world /opt/d2-preservation/data/cleanroom/world.json --state /opt/d2-preservation/storage/cleanroom/state.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/d2-preservation/storage/cleanroom
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

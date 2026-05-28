@@ -13,7 +13,10 @@ Assumed install layout:
 ```bash
 sudo useradd --system --home /opt/d2-preservation --shell /usr/sbin/nologin d2preserve
 sudo chown -R d2preserve:d2preserve /opt/d2-preservation
+sudo mkdir -p /opt/d2-preservation/storage/cleanroom
+sudo chown d2preserve:d2preserve /opt/d2-preservation/storage/cleanroom
 sudo cp deploy/systemd/d2-preservation-api.service /etc/systemd/system/
+sudo cp deploy/systemd/d2-preservation-cleanroom.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now d2-preservation-api.service
 ```
@@ -35,16 +38,13 @@ The clean-room service stores original local simulation state under
 `/opt/d2-preservation/storage/cleanroom/state.json`.
 
 ```bash
-/usr/bin/python3 /opt/d2-preservation/scripts/serve_cleanroom.py \
-  --host 127.0.0.1 \
-  --port 8770 \
-  --world /opt/d2-preservation/data/cleanroom/world.json \
-  --state /opt/d2-preservation/storage/cleanroom/state.json
+sudo systemctl enable --now d2-preservation-cleanroom.service
 ```
 
-Probe clean-room metrics:
+Probe the clean-room service:
 
 ```bash
+curl http://127.0.0.1:8770/health
 curl http://127.0.0.1:8770/metrics
 ```
 

@@ -109,6 +109,8 @@ host first with `python3 scripts/build_catalog.py`.
 For a persistent Linux host, use `deploy/systemd/d2-preservation-api.service`.
 The unit assumes the repository lives at `/opt/d2-preservation` and the service
 user is `d2preserve`; see `deploy/systemd/README.md`.
+The clean-room simulation service has a companion unit at
+`deploy/systemd/d2-preservation-cleanroom.service`.
 
 For unattended refreshes, install
 `deploy/systemd/d2-preservation-refresh.service` and
