@@ -1,0 +1,54 @@
+# Architecture
+
+The preservation system has four layers.
+
+## 1. Archive ingest
+
+Collect immutable snapshots from public sources:
+
+- Bungie.net Destiny 2 manifest metadata.
+- Manifest SQLite files referenced by the public manifest response.
+- Public news posts, patch notes, and help documentation.
+- Community-authored notes with clear provenance.
+
+Every snapshot should record:
+
+- Source URL.
+- UTC fetch time.
+- Upstream version string when available.
+- SHA-256 hash.
+- Local path.
+
+## 2. Catalogue
+
+Normalize archived data into queryable tables:
+
+- Definitions by type and hash.
+- Localized display names and descriptions.
+- Activity, item, triumph, vendor, socket, plug, and damage-type metadata.
+- Relationships between definitions.
+
+The catalogue should be reproducible from raw snapshots.
+
+## 3. Preservation API
+
+Expose local read-only endpoints for tools:
+
+- Snapshot inventory.
+- Definition lookup.
+- Full-text search.
+- Diff between manifest versions.
+- Export bundles for offline mirrors.
+
+This API is for archives, not retail-client compatibility.
+
+## 4. Clean-room simulation
+
+Long-term gameplay preservation should be a clean-room project:
+
+- Original server code.
+- Original/open assets.
+- Mechanics implemented from public behavior descriptions.
+- No retail-client protocol compatibility unless Bungie grants permission or
+  releases suitable materials.
+

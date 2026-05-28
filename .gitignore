@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+
+storage/downloads/*
+storage/manifests/*
+!storage/downloads/.gitkeep
+!storage/manifests/.gitkeep
+
