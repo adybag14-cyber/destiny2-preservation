@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
 import sys
@@ -14,7 +15,19 @@ from typing import Any
 DEFAULT_MANIFEST_LATEST = Path("storage/manifests/latest.json")
 DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
 DEFAULT_EXPORTS = Path("storage/exports")
+DEFAULT_INTEGRITY_MANIFEST = Path("storage/integrity/latest.json")
 DEFAULT_PAGES_LATEST = Path("storage/pages/latest.json")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def check_manifest(path: Path) -> dict[str, Any]:
@@ -97,11 +110,46 @@ def check_pages(path: Path) -> dict[str, Any]:
     }
 
 
+def check_integrity(root: Path, manifest_path: Path) -> dict[str, Any]:
+    if not manifest_path.exists():
+        return {"ok": False, "error": f"missing integrity manifest: {manifest_path}"}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    root = root.resolve()
+    missing = []
+    mismatched = []
+    checked = 0
+    for entry in manifest.get("files", []):
+        relative_path = str(entry.get("path", ""))
+        path = (root / relative_path).resolve()
+        try:
+            path.relative_to(root)
+        except ValueError:
+            mismatched.append({"path": relative_path, "error": "path escapes storage root"})
+            continue
+        if not path.exists() or not path.is_file():
+            missing.append(relative_path)
+            continue
+        stat = path.stat()
+        actual_sha256 = sha256_file(path)
+        if stat.st_size != int(entry.get("bytes", -1)) or actual_sha256 != entry.get("sha256"):
+            mismatched.append({"path": relative_path})
+        checked += 1
+    return {
+        "ok": not missing and not mismatched and checked == len(manifest.get("files", [])),
+        "manifest_path": str(manifest_path),
+        "checked": checked,
+        "expected_files": len(manifest.get("files", [])),
+        "missing": missing,
+        "mismatched": mismatched,
+    }
+
+
 def run_healthcheck(args: argparse.Namespace) -> dict[str, Any]:
     checks = {
         "manifest": check_manifest(Path(args.manifest_latest)),
         "catalog": check_catalog(Path(args.catalog)),
         "exports": check_exports(Path(args.exports_dir)),
+        "integrity": check_integrity(Path(args.storage_root), Path(args.integrity_manifest)),
         "pages": check_pages(Path(args.pages_latest)),
     }
     return {
@@ -115,6 +163,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--manifest-latest", default=str(DEFAULT_MANIFEST_LATEST))
     parser.add_argument("--catalog", default=str(DEFAULT_CATALOG))
     parser.add_argument("--exports-dir", default=str(DEFAULT_EXPORTS))
+    parser.add_argument("--storage-root", default="storage")
+    parser.add_argument("--integrity-manifest", default=str(DEFAULT_INTEGRITY_MANIFEST))
     parser.add_argument("--pages-latest", default=str(DEFAULT_PAGES_LATEST))
     return parser
 

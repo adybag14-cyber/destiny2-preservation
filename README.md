@@ -96,7 +96,15 @@ python3 scripts/diff_catalog.py old.sqlite new.sqlite --summary-only
 Check local archive health:
 
 ```bash
+python3 scripts/integrity.py create
 python3 scripts/healthcheck.py
+```
+
+Create a cold-storage ZIP backup:
+
+```bash
+python3 scripts/backup_archive.py pack
+python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDDTHHMMSSZ.zip
 ```
 
 ## Repository layout
@@ -112,6 +120,9 @@ python3 scripts/healthcheck.py
   bundles for offline mirrors.
 - `scripts/healthcheck.py` - verifies local snapshots, catalogue, exports, and
   page archives.
+- `scripts/integrity.py` - creates and verifies SHA-256 ledgers for storage.
+- `scripts/backup_archive.py` - packs, verifies, and restores storage ZIP
+  backups.
 - `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
   catalogue.
 - `deploy/systemd/` - Linux service template for the catalogue API.

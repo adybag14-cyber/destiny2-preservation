@@ -1,4 +1,4 @@
-.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog serve-catalog serve-cleanroom healthcheck test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog integrity-create integrity-verify pack-archive serve-catalog serve-cleanroom healthcheck test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
@@ -20,6 +20,15 @@ export-catalog:
 
 diff-catalog:
 	python3 scripts/diff_catalog.py storage/catalog/catalog.sqlite storage/catalog/catalog.sqlite --summary-only
+
+integrity-create:
+	python3 scripts/integrity.py create
+
+integrity-verify:
+	python3 scripts/integrity.py verify
+
+pack-archive:
+	python3 scripts/backup_archive.py pack
 
 serve-catalog:
 	python3 scripts/serve_catalog.py

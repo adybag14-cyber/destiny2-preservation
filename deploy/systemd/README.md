@@ -36,7 +36,8 @@ The refresh service writes to `/opt/d2-preservation/storage` and runs:
 2. Public page archive.
 3. Catalogue rebuild.
 4. Offline export.
-5. Healthcheck.
+5. Integrity ledger refresh.
+6. Healthcheck.
 
 ```bash
 sudo cp deploy/systemd/d2-preservation-refresh.service /etc/systemd/system/

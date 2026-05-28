@@ -138,11 +138,29 @@ removed, or changed between preserved manifest versions.
 ## Check archive health
 
 ```bash
+python3 scripts/integrity.py create
 python3 scripts/healthcheck.py
 ```
 
 The health check verifies the latest manifest snapshot, extracted SQLite file,
-local catalogue, offline export bundle, and public page archive metadata.
+local catalogue, offline export bundle, public page archive metadata, and
+SHA-256 integrity ledger.
+
+## Create and verify a cold-storage backup
+
+```bash
+python3 scripts/backup_archive.py pack
+python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDDTHHMMSSZ.zip
+```
+
+Restore into an empty target directory:
+
+```bash
+python3 scripts/backup_archive.py restore storage/backups/storage-backup-YYYYMMDDTHHMMSSZ.zip --target /srv/d2-restore
+```
+
+The restore command refuses to overwrite existing files unless `--overwrite` is
+passed.
 
 ## Run the clean-room simulation scaffold
 
