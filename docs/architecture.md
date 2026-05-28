@@ -30,6 +30,10 @@ Normalize archived data into queryable tables:
 
 The catalogue should be reproducible from raw snapshots.
 
+The first implementation uses local SQLite so a single Linux host can rebuild
+and serve the archive without Postgres, MinIO, or a package manager. Postgres
+and object storage remain optional scaling paths.
+
 ## 3. Preservation API
 
 Expose local read-only endpoints for tools:
@@ -42,6 +46,10 @@ Expose local read-only endpoints for tools:
 
 This API is for archives, not retail-client compatibility.
 
+The first API is a dependency-free Python HTTP service over the local catalogue.
+It should remain read-only and deterministic: if the archived snapshot does not
+change, API results should not change.
+
 ## 4. Clean-room simulation
 
 Long-term gameplay preservation should be a clean-room project:
@@ -51,4 +59,3 @@ Long-term gameplay preservation should be a clean-room project:
 - Mechanics implemented from public behavior descriptions.
 - No retail-client protocol compatibility unless Bungie grants permission or
   releases suitable materials.
-

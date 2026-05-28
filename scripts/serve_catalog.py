@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Read-only HTTP API for the local Destiny 2 preservation catalogue."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sqlite3
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
+
+
+DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
+MAX_LIMIT = 250
+
+
+def connect(catalog_path: Path) -> sqlite3.Connection:
+    if not catalog_path.exists():
+        raise RuntimeError(f"Catalogue does not exist: {catalog_path}")
+    conn = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def has_fts(conn: sqlite3.Connection) -> bool:
+    row = conn.execute(
+        "select 1 from sqlite_master where type = 'table' and name = 'definitions_fts'"
+    ).fetchone()
+    return row is not None
+
+
+def parse_limit(values: dict[str, list[str]]) -> int:
+    raw = values.get("limit", ["50"])[0]
+    try:
+        limit = int(raw)
+    except ValueError:
+        return 50
+    return max(1, min(MAX_LIMIT, limit))
+
+
+def parse_offset(values: dict[str, list[str]]) -> int:
+    raw = values.get("offset", ["0"])[0]
+    try:
+        offset = int(raw)
+    except ValueError:
+        return 0
+    return max(0, offset)
+
+
+def row_summary(row: sqlite3.Row, include_json: bool = False) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "version": row["version"],
+        "language": row["language"],
+        "entity_type": row["entity_type"],
+        "hash_signed": row["hash_signed"],
+        "hash_unsigned": row["hash_unsigned"],
+        "name": row["name"],
+        "description": row["description"],
+        "icon": row["icon"],
+        "redacted": bool(row["redacted"]),
+        "blacklisted": bool(row["blacklisted"]),
+    }
+    if include_json:
+        result["definition"] = json.loads(row["json"])
+    return result
+
+
+def fts_query(value: str) -> str:
+    tokens = re.findall(r"[A-Za-z0-9_+-]+", value)
+    return " ".join(f'"{token}"' for token in tokens)
+
+
+def search_definitions(
+    conn: sqlite3.Connection,
+    entity_type: str | None,
+    query: str | None,
+    limit: int,
+    offset: int,
+) -> list[dict[str, Any]]:
+    params: list[Any] = []
+    where: list[str] = []
+
+    if entity_type:
+        where.append("d.entity_type = ?")
+        params.append(entity_type)
+
+    if query:
+        if has_fts(conn) and fts_query(query):
+            sql = [
+                """
+                select d.*
+                from definitions d
+                join definitions_fts f on d.rowid = f.rowid
+                where definitions_fts match ?
+                """
+            ]
+            fts_params: list[Any] = [fts_query(query)]
+            if where:
+                sql.append("and " + " and ".join(where))
+                fts_params.extend(params)
+            sql.append("order by rank limit ? offset ?")
+            fts_params.extend([limit, offset])
+            try:
+                rows = conn.execute(" ".join(sql), fts_params).fetchall()
+                return [row_summary(row) for row in rows]
+            except sqlite3.OperationalError:
+                pass
+
+        like = f"%{query}%"
+        where.append("(d.name like ? or d.description like ? or d.entity_type like ?)")
+        params.extend([like, like, like])
+
+    sql = "select d.* from definitions d"
+    if where:
+        sql += " where " + " and ".join(where)
+    sql += " order by d.entity_type, d.name, d.hash_unsigned limit ? offset ?"
+    params.extend([limit, offset])
+    rows = conn.execute(sql, params).fetchall()
+    return [row_summary(row) for row in rows]
+
+
+def get_definition(conn: sqlite3.Connection, entity_type: str, hash_value: int) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        select *
+        from definitions
+        where entity_type = ?
+          and (hash_signed = ? or hash_unsigned = ?)
+        limit 1
+        """,
+        (entity_type, hash_value, hash_value & 0xFFFFFFFF),
+    ).fetchone()
+    return row_summary(row, include_json=True) if row else None
+
+
+def stats(conn: sqlite3.Connection) -> dict[str, Any]:
+    snapshots = [dict(row) for row in conn.execute("select * from snapshots order by fetched_at")]
+    by_type = [
+        {"entity_type": row["entity_type"], "definitions": row["definitions"]}
+        for row in conn.execute(
+            """
+            select entity_type, count(*) as definitions
+            from definitions
+            group by entity_type
+            order by definitions desc, entity_type
+            """
+        )
+    ]
+    total = sum(row["definitions"] for row in by_type)
+    return {
+        "snapshots": snapshots,
+        "definition_count": total,
+        "entity_type_count": len(by_type),
+        "by_type": by_type,
+        "fts_enabled": has_fts(conn),
+    }
+
+
+def api_index() -> dict[str, Any]:
+    return {
+        "name": "Destiny 2 Preservation Catalogue API",
+        "scope": "read-only public manifest metadata archive",
+        "endpoints": [
+            "GET /health",
+            "GET /stats",
+            "GET /snapshots",
+            "GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon&limit=25",
+            "GET /definitions/{entity_type}/{hash}",
+        ],
+    }
+
+
+class CatalogHandler(BaseHTTPRequestHandler):
+    server_version = "D2PreservationCatalog/0.1"
+
+    def do_GET(self) -> None:
+        try:
+            self.route_get()
+        except Exception as exc:
+            self.write_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def route_get(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        query = parse_qs(parsed.query)
+        conn: sqlite3.Connection = self.server.catalog_conn  # type: ignore[attr-defined]
+
+        if path == "/":
+            self.write_json(api_index())
+            return
+
+        if path == "/health":
+            self.write_json({"ok": True})
+            return
+
+        if path == "/stats":
+            self.write_json(stats(conn))
+            return
+
+        if path == "/snapshots":
+            rows = conn.execute("select * from snapshots order by fetched_at").fetchall()
+            self.write_json({"snapshots": [dict(row) for row in rows]})
+            return
+
+        if path == "/definitions":
+            self.write_json(
+                {
+                    "definitions": search_definitions(
+                        conn=conn,
+                        entity_type=query.get("type", [None])[0],
+                        query=query.get("q", [None])[0],
+                        limit=parse_limit(query),
+                        offset=parse_offset(query),
+                    )
+                }
+            )
+            return
+
+        match = re.fullmatch(r"/definitions/([^/]+)/(-?\d+)", path)
+        if match:
+            entity_type = unquote(match.group(1))
+            hash_value = int(match.group(2))
+            definition = get_definition(conn, entity_type, hash_value)
+            if definition is None:
+                self.write_json({"error": "definition not found"}, HTTPStatus.NOT_FOUND)
+                return
+            self.write_json(definition)
+            return
+
+        self.write_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def write_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+        data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "http://localhost")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        sys.stderr.write("%s - - [%s] %s\n" % (self.address_string(), self.log_date_time_string(), format % args))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Serve the local Destiny 2 preservation catalogue.")
+    parser.add_argument("--catalog", default=str(DEFAULT_CATALOG), help="Catalogue SQLite path.")
+    parser.add_argument("--host", default="127.0.0.1", help="Bind host.")
+    parser.add_argument("--port", type=int, default=8765, help="Bind port.")
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        conn = connect(Path(args.catalog))
+    except Exception as exc:
+        print(f"serve_catalog: {exc}", file=sys.stderr)
+        return 1
+
+    server = ThreadingHTTPServer((args.host, args.port), CatalogHandler)
+    server.catalog_conn = conn  # type: ignore[attr-defined]
+    print(f"Serving {args.catalog} on http://{args.host}:{args.port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

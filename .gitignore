@@ -1,10 +1,12 @@
 __pycache__/
 *.py[cod]
+*.log
 .venv/
 .env
 
 storage/downloads/*
 storage/manifests/*
+storage/catalog/*
 !storage/downloads/.gitkeep
 !storage/manifests/.gitkeep
-
+!storage/catalog/.gitkeep

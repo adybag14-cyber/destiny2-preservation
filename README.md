@@ -35,9 +35,36 @@ python3 scripts/archive_manifest.py --download-world --language en
 
 The script writes versioned snapshots under `storage/manifests/`.
 
+## Build the local catalogue
+
+```bash
+python3 scripts/build_catalog.py
+```
+
+The importer reads the latest archived SQLite manifest and writes a normalized,
+searchable local catalogue to `storage/catalog/catalog.sqlite`.
+
+Start the read-only local API:
+
+```bash
+python3 scripts/serve_catalog.py
+```
+
+Useful endpoints:
+
+- `GET /health`
+- `GET /stats`
+- `GET /snapshots`
+- `GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon`
+- `GET /definitions/DestinyInventoryItemDefinition/3655393761`
+
 ## Repository layout
 
 - `scripts/archive_manifest.py` - public manifest snapshot tool.
+- `scripts/build_catalog.py` - converts archived manifest SQLite files into a
+  normalized local catalogue.
+- `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
+  catalogue.
 - `docs/legal-boundaries.md` - explicit lines this project will not cross.
 - `docs/architecture.md` - preservation system shape.
 - `docs/roadmap.md` - staged preservation plan.
@@ -51,4 +78,3 @@ metadata, serves searchable archives to local tools, and can host clean-room
 simulation experiments using original/open assets.
 
 It is not an unauthorized Destiny 2 private server.
-

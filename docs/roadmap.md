@@ -15,9 +15,10 @@
 
 ## Phase 2: Searchable local catalogue
 
-- Parse archived SQLite databases.
-- Index definitions by type, hash, name, and description.
-- Provide a local read-only HTTP API.
+- Parse archived SQLite databases. Done for the current English manifest.
+- Index definitions by type, hash, name, and description. Done locally with
+  SQLite and FTS when available.
+- Provide a local read-only HTTP API. Initial dependency-free server added.
 - Export static JSON bundles.
 
 ## Phase 3: Public web archive
@@ -37,4 +38,3 @@
 - Build a small open-source MMO sandbox inspired by documented mechanics.
 - Use original data contracts and original/open assets.
 - Avoid retail-client compatibility unless rightsholder permission exists.
-
