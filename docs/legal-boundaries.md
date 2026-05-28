@@ -34,3 +34,9 @@ If this project ever attempts gameplay simulation, separate roles:
 - No proprietary code, packet captures, decrypted traffic, or client dumps
   should enter the implementation repository.
 
+## Data ownership
+
+The repository's source code is open source. Archived Bungie metadata, page
+snapshots, names, text, and media paths remain owned by their original
+rightsholders and may carry separate terms. Treat local archives as preservation
+inputs, and review redistribution rights before publishing generated bundles.

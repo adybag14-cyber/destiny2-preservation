@@ -91,6 +91,7 @@ python3 scripts/healthcheck.py
 
 ## Repository layout
 
+- `CONTRIBUTING.md` - contribution rules for lawful preservation work.
 - `scripts/archive_manifest.py` - public manifest snapshot tool.
 - `scripts/archive_bungie_news.py` - optional API-key-based news body archive.
 - `scripts/archive_pages.py` - immutable public web page snapshot tool.
