@@ -35,6 +35,19 @@ python3 scripts/archive_manifest.py --download-world --language en
 
 The script writes versioned snapshots under `storage/manifests/`.
 
+Archive public Bungie pages listed in `sources/public-pages.txt`:
+
+```bash
+python3 scripts/archive_pages.py
+```
+
+If you have a Bungie API key, archive the richer news RSS API with article
+bodies:
+
+```bash
+BUNGIE_API_KEY=... python3 scripts/archive_bungie_news.py
+```
+
 ## Build the local catalogue
 
 ```bash
@@ -73,6 +86,8 @@ python3 scripts/export_catalog.py --zip
 ## Repository layout
 
 - `scripts/archive_manifest.py` - public manifest snapshot tool.
+- `scripts/archive_bungie_news.py` - optional API-key-based news body archive.
+- `scripts/archive_pages.py` - immutable public web page snapshot tool.
 - `scripts/build_catalog.py` - converts archived manifest SQLite files into a
   normalized local catalogue.
 - `scripts/export_catalog.py` - exports the local catalogue as JSON/JSONL

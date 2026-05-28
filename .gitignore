@@ -8,7 +8,11 @@ storage/downloads/*
 storage/manifests/*
 storage/catalog/*
 storage/exports/*
+storage/news/*
+storage/pages/*
 !storage/downloads/.gitkeep
 !storage/manifests/.gitkeep
 !storage/catalog/.gitkeep
 !storage/exports/.gitkeep
+!storage/news/.gitkeep
+!storage/pages/.gitkeep

@@ -1,0 +1,6 @@
+# Public sources to preserve as raw HTML snapshots.
+# Blank lines and comments are ignored.
+https://www.bungie.net/7/en/News/Article/d2_may_21_2026
+https://www.bungie.net/platform/destiny2/help/
+https://www.bungie.net/platform/destiny2/help/HelpDetail/GET?uri=Manifest%2F
+

@@ -1,10 +1,16 @@
-.PHONY: archive-manifest archive-manifest-en build-catalog export-catalog serve-catalog serve-cleanroom test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog serve-catalog serve-cleanroom test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
 
 archive-manifest-en:
 	python3 scripts/archive_manifest.py --download-world --language en
+
+archive-pages:
+	python3 scripts/archive_pages.py
+
+archive-news:
+	python3 scripts/archive_bungie_news.py
 
 build-catalog:
 	python3 scripts/build_catalog.py

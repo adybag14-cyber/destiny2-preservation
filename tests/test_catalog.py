@@ -22,6 +22,7 @@ def load_script(name: str):
 
 build_catalog = load_script("build_catalog")
 export_catalog = load_script("export_catalog")
+archive_bungie_news = load_script("archive_bungie_news")
 serve_catalog = load_script("serve_catalog")
 serve_cleanroom = load_script("serve_cleanroom")
 
@@ -128,6 +129,13 @@ class CatalogTests(unittest.TestCase):
         activity = serve_cleanroom.activity_by_id(world, "arena-001")
         self.assertIsNotNone(activity)
         self.assertEqual(activity["display_name"], "Fireteam Arena")
+
+    def test_bungie_news_url_builder(self) -> None:
+        url = archive_bungie_news.news_url("0", include_body=True, category_filter="Destiny")
+        self.assertEqual(
+            url,
+            "https://www.bungie.net/Platform/Content/Rss/NewsArticles/0/?includebody=true&categoryfilter=Destiny",
+        )
 
 
 if __name__ == "__main__":

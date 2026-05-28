@@ -25,6 +25,26 @@ Download every localized world-content SQLite file referenced by the manifest:
 python3 scripts/archive_manifest.py --download-world --all-languages
 ```
 
+## Snapshot public web sources
+
+```bash
+python3 scripts/archive_pages.py
+```
+
+The source list lives at `sources/public-pages.txt`. Snapshots are written under
+`storage/pages/` with response metadata and SHA-256 hashes.
+
+## Snapshot Bungie news bodies
+
+Bungie's public news RSS API requires an API key. If you have one:
+
+```bash
+BUNGIE_API_KEY=... python3 scripts/archive_bungie_news.py
+```
+
+Snapshots are written under `storage/news/`. This can preserve richer article
+body JSON than the JavaScript app shell at the public article URL.
+
 ## Start optional storage services
 
 ```bash
