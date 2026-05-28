@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Destiny 2 Preservation Catalogue</title>
+    <link rel="stylesheet" href="/ui/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Destiny 2 Preservation Catalogue</h1>
+        <p id="snapshotLine">Loading archive status...</p>
+      </div>
+      <div class="metrics" aria-live="polite">
+        <div>
+          <span id="definitionCount">-</span>
+          <small>definitions</small>
+        </div>
+        <div>
+          <span id="referenceCount">-</span>
+          <small>references</small>
+        </div>
+        <div>
+          <span id="entityTypeCount">-</span>
+          <small>types</small>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="search-pane" aria-label="Catalogue search">
+        <form id="searchForm" class="search-controls">
+          <label>
+            Query
+            <input id="queryInput" name="q" type="search" placeholder="Search names and descriptions" autocomplete="off" />
+          </label>
+          <label>
+            Type
+            <select id="typeSelect" name="type"></select>
+          </label>
+          <button type="submit">Search</button>
+        </form>
+        <div class="result-toolbar">
+          <button id="prevButton" type="button">Previous</button>
+          <span id="resultStatus">No results loaded</span>
+          <button id="nextButton" type="button">Next</button>
+        </div>
+        <div id="resultList" class="result-list" role="list"></div>
+      </section>
+
+      <section class="detail-pane" aria-label="Definition details">
+        <div class="detail-header">
+          <div>
+            <p id="detailType" class="eyebrow">No selection</p>
+            <h2 id="detailName">Select a definition</h2>
+          </div>
+          <button id="copyJsonButton" type="button" disabled>Copy JSON</button>
+        </div>
+        <p id="detailDescription" class="description">Search the preserved manifest, then select a row to inspect raw public metadata and relationships.</p>
+        <dl id="detailMeta" class="meta-grid"></dl>
+
+        <div class="tabs" role="tablist" aria-label="Detail tabs">
+          <button class="tab active" type="button" data-tab="references">References</button>
+          <button class="tab" type="button" data-tab="referenced-by">Referenced by</button>
+          <button class="tab" type="button" data-tab="json">Raw JSON</button>
+        </div>
+
+        <div id="referencesPanel" class="tab-panel"></div>
+        <div id="referencedByPanel" class="tab-panel hidden"></div>
+        <pre id="jsonPanel" class="tab-panel json-panel hidden"></pre>
+      </section>
+    </main>
+
+    <script src="/ui/app.js"></script>
+  </body>
+</html>
+

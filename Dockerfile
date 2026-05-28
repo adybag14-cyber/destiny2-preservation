@@ -6,6 +6,7 @@ COPY README.md LICENSE ./
 COPY data ./data
 COPY docs ./docs
 COPY scripts ./scripts
+COPY web ./web
 
 EXPOSE 8765
 

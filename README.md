@@ -63,6 +63,8 @@ Start the read-only local API:
 python3 scripts/serve_catalog.py
 ```
 
+Open the local browser UI at `http://127.0.0.1:8765/ui`.
+
 Useful endpoints:
 
 - `GET /health`
@@ -118,6 +120,7 @@ python3 scripts/healthcheck.py
 - `docs/architecture.md` - preservation system shape.
 - `docs/roadmap.md` - staged preservation plan.
 - `docs/runbook-linux.md` - basic Linux home-server workflow.
+- `web/` - dependency-free catalogue browser served by `serve_catalog.py`.
 - `docker-compose.yml` - optional local services for long-term storage.
 
 ## What "server" means here

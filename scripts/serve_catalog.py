@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import re
 import sqlite3
 import sys
@@ -16,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 
 DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
+DEFAULT_STATIC_DIR = Path("web")
 MAX_LIMIT = 250
 
 
@@ -25,6 +27,26 @@ def connect(catalog_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(f"file:{catalog_path}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def static_file_path(static_dir: Path, request_path: str) -> Path | None:
+    if request_path == "/ui":
+        relative = Path("index.html")
+    elif request_path.startswith("/ui/"):
+        raw = unquote(request_path[len("/ui/") :]) or "index.html"
+        relative = Path(raw)
+    else:
+        return None
+
+    root = static_dir.resolve()
+    candidate = (root / relative).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    if candidate.is_dir():
+        candidate = candidate / "index.html"
+    return candidate if candidate.exists() and candidate.is_file() else None
 
 
 def has_fts(conn: sqlite3.Connection) -> bool:
@@ -278,6 +300,7 @@ def api_index() -> dict[str, Any]:
         "name": "Destiny 2 Preservation Catalogue API",
         "scope": "read-only public manifest metadata archive",
         "endpoints": [
+            "GET /ui",
             "GET /health",
             "GET /stats",
             "GET /snapshots",
@@ -302,6 +325,11 @@ class CatalogHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         query = parse_qs(parsed.query)
+        static_dir: Path | None = self.server.static_dir  # type: ignore[attr-defined]
+        if static_dir is not None and (path == "/ui" or path.startswith("/ui/")):
+            self.serve_static(static_dir, path)
+            return
+
         catalog_path: Path = self.server.catalog_path  # type: ignore[attr-defined]
         conn = connect(catalog_path)
         try:
@@ -387,6 +415,21 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
         self.write_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
 
+    def serve_static(self, static_dir: Path, path: str) -> None:
+        file_path = static_file_path(static_dir, path)
+        if file_path is None:
+            self.write_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            return
+
+        content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+        data = file_path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def write_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
         data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
         self.send_response(status)
@@ -406,6 +449,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--catalog", default=str(DEFAULT_CATALOG), help="Catalogue SQLite path.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host.")
     parser.add_argument("--port", type=int, default=8765, help="Bind port.")
+    parser.add_argument("--static-dir", default=str(DEFAULT_STATIC_DIR), help="Static UI directory.")
+    parser.add_argument("--no-ui", action="store_true", help="Disable serving the static browser UI.")
     return parser
 
 
@@ -420,6 +465,7 @@ def main() -> int:
 
     server = ThreadingHTTPServer((args.host, args.port), CatalogHandler)
     server.catalog_path = Path(args.catalog)  # type: ignore[attr-defined]
+    server.static_dir = None if args.no_ui else Path(args.static_dir)  # type: ignore[attr-defined]
     print(f"Serving {args.catalog} on http://{args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()

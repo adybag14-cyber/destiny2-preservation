@@ -75,7 +75,13 @@ raw JSON for each manifest row, and generated definition reference links.
 python3 scripts/serve_catalog.py --host 127.0.0.1 --port 8765
 ```
 
-Probe it from another shell:
+Open the browser UI:
+
+```bash
+http://127.0.0.1:8765/ui
+```
+
+Probe the API from another shell:
 
 ```bash
 curl http://127.0.0.1:8765/health

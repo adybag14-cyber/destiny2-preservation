@@ -248,6 +248,13 @@ class CatalogTests(unittest.TestCase):
             "https://www.bungie.net/Platform/Content/Rss/NewsArticles/0/?includebody=true&categoryfilter=Destiny",
         )
 
+    def test_static_file_path_blocks_traversal(self) -> None:
+        web_root = ROOT / "web"
+        index_path = serve_catalog.static_file_path(web_root, "/ui")
+        self.assertEqual(index_path, web_root.resolve() / "index.html")
+        self.assertIsNone(serve_catalog.static_file_path(web_root, "/ui/../README.md"))
+        self.assertIsNone(serve_catalog.static_file_path(web_root, "/definitions"))
+
 
 if __name__ == "__main__":
     unittest.main()
