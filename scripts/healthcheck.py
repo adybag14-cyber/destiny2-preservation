@@ -49,12 +49,18 @@ def check_catalog(path: Path) -> dict[str, Any]:
         definitions = conn.execute("select count(*) from definitions").fetchone()[0]
         entity_types = conn.execute("select count(distinct entity_type) from definitions").fetchone()[0]
         snapshots = conn.execute("select count(*) from snapshots").fetchone()[0]
+        references = conn.execute("select count(*) from definition_references").fetchone()[0]
+        resolved_references = conn.execute(
+            "select count(*) from definition_references where target_entity_type != ''"
+        ).fetchone()[0]
     finally:
         conn.close()
     return {
-        "ok": definitions > 0 and entity_types > 0 and snapshots > 0,
+        "ok": definitions > 0 and entity_types > 0 and snapshots > 0 and references > 0,
         "definitions": definitions,
         "entity_types": entity_types,
+        "references": references,
+        "resolved_references": resolved_references,
         "snapshots": snapshots,
     }
 
@@ -65,11 +71,13 @@ def check_exports(path: Path) -> dict[str, Any]:
     bundles = [entry for entry in path.iterdir() if entry.is_dir()]
     archives = sorted(path.glob("*.zip"))
     jsonl_files = sum(1 for bundle in bundles for _ in bundle.glob("definitions/*.jsonl"))
+    reference_jsonl_files = sum(1 for bundle in bundles for _ in bundle.glob("references/*.jsonl"))
     return {
-        "ok": jsonl_files > 0 or bool(archives),
+        "ok": (jsonl_files > 0 and reference_jsonl_files > 0) or bool(archives),
         "bundle_dirs": len(bundles),
         "zip_archives": len(archives),
         "jsonl_files": jsonl_files,
+        "reference_jsonl_files": reference_jsonl_files,
     }
 
 
@@ -124,4 +132,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

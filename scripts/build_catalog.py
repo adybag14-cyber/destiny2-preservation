@@ -14,6 +14,59 @@ from typing import Any, Iterable
 
 DEFAULT_SNAPSHOT = Path("storage/manifests/latest.json")
 DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
+NON_REFERENCE_HASH_FIELDS = {
+    "colorHash",
+    "iconHash",
+    "secondaryIconHash",
+}
+REFERENCE_TYPE_OVERRIDES = {
+    "activityHash": "DestinyActivityDefinition",
+    "activityHashes": "DestinyActivityDefinition",
+    "activityModeHash": "DestinyActivityModeDefinition",
+    "activityModeHashes": "DestinyActivityModeDefinition",
+    "activityTypeHash": "DestinyActivityTypeDefinition",
+    "acquireUnlockHash": "DestinyUnlockDefinition",
+    "bucketHash": "DestinyInventoryBucketDefinition",
+    "bucketTypeHash": "DestinyInventoryBucketDefinition",
+    "classHash": "DestinyClassDefinition",
+    "classHashes": "DestinyClassDefinition",
+    "collectibleHash": "DestinyCollectibleDefinition",
+    "damageTypeHash": "DestinyDamageTypeDefinition",
+    "destinationHash": "DestinyDestinationDefinition",
+    "energyTypeHash": "DestinyEnergyTypeDefinition",
+    "equipmentSlotTypeHash": "DestinyEquipmentSlotDefinition",
+    "genderHash": "DestinyGenderDefinition",
+    "inventoryBucketHash": "DestinyInventoryBucketDefinition",
+    "itemCategoryHashes": "DestinyItemCategoryDefinition",
+    "itemHash": "DestinyInventoryItemDefinition",
+    "itemHashes": "DestinyInventoryItemDefinition",
+    "licenseUnlockHash": "DestinyUnlockDefinition",
+    "objectiveHash": "DestinyObjectiveDefinition",
+    "objectiveHashes": "DestinyObjectiveDefinition",
+    "placeHash": "DestinyPlaceDefinition",
+    "plugItemHash": "DestinyInventoryItemDefinition",
+    "plugSetHash": "DestinyPlugSetDefinition",
+    "powerCapHash": "DestinyPowerCapDefinition",
+    "presentationNodeHash": "DestinyPresentationNodeDefinition",
+    "progressionHash": "DestinyProgressionDefinition",
+    "raceHash": "DestinyRaceDefinition",
+    "recoveryBucketTypeHash": "DestinyInventoryBucketDefinition",
+    "recordHash": "DestinyRecordDefinition",
+    "reusablePlugSetHash": "DestinyPlugSetDefinition",
+    "rewardSourceHash": "DestinyRewardSourceDefinition",
+    "sandboxPerkHash": "DestinySandboxPerkDefinition",
+    "seasonHash": "DestinySeasonDefinition",
+    "socketCategoryHash": "DestinySocketCategoryDefinition",
+    "socketTypeHash": "DestinySocketTypeDefinition",
+    "statGroupHash": "DestinyStatGroupDefinition",
+    "statHash": "DestinyStatDefinition",
+    "statTypeHash": "DestinyStatDefinition",
+    "singleInitialItemHash": "DestinyInventoryItemDefinition",
+    "traitHash": "DestinyTraitDefinition",
+    "unlockHash": "DestinyUnlockDefinition",
+    "vendorHash": "DestinyVendorDefinition",
+    "vendorHashes": "DestinyVendorDefinition",
+}
 
 
 def utc_now_iso() -> str:
@@ -62,6 +115,7 @@ def create_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         drop table if exists definitions_fts;
+        drop table if exists definition_references;
         drop table if exists definitions;
         drop table if exists snapshots;
 
@@ -97,8 +151,54 @@ def create_schema(conn: sqlite3.Connection) -> None:
             on definitions (entity_type);
         create index idx_definitions_hash_unsigned
             on definitions (hash_unsigned);
+        create index idx_definitions_entity_signed
+            on definitions (entity_type, hash_signed);
+        create index idx_definitions_entity_unsigned
+            on definitions (entity_type, hash_unsigned);
+        create index idx_definitions_version_entity_unsigned
+            on definitions (version, language, entity_type, hash_unsigned);
         create index idx_definitions_name
             on definitions (name);
+
+        create table definition_references (
+            version text not null,
+            language text not null,
+            source_entity_type text not null,
+            source_hash_signed integer not null,
+            source_hash_unsigned integer not null,
+            json_path text not null,
+            field_name text not null,
+            target_hash_unsigned integer not null,
+            target_entity_type text not null default '',
+            primary key (
+                version,
+                language,
+                source_entity_type,
+                source_hash_signed,
+                json_path,
+                field_name,
+                target_hash_unsigned,
+                target_entity_type
+            )
+        );
+
+        create index idx_references_source
+            on definition_references (
+                source_entity_type,
+                source_hash_unsigned
+            );
+        create index idx_references_source_signed
+            on definition_references (
+                source_entity_type,
+                source_hash_signed
+            );
+        create index idx_references_target
+            on definition_references (
+                target_entity_type,
+                target_hash_unsigned
+            );
+        create index idx_references_target_hash
+            on definition_references (target_hash_unsigned);
         """
     )
 
@@ -174,13 +274,81 @@ def resolve_sqlite_path(download: dict[str, Any]) -> Path:
     return path
 
 
+def pascal_from_hash_field(field_name: str) -> str:
+    stem = field_name
+    if stem.endswith("Hashes"):
+        stem = stem[:-6]
+    elif stem.endswith("Hash"):
+        stem = stem[:-4]
+
+    words = []
+    current = ""
+    for char in stem:
+        if char in "_- ":
+            if current:
+                words.append(current)
+                current = ""
+        elif char.isupper() and current:
+            words.append(current)
+            current = char
+        else:
+            current += char
+    if current:
+        words.append(current)
+    return "".join(word[:1].upper() + word[1:] for word in words if word)
+
+
+def infer_reference_type(field_name: str) -> str:
+    if field_name in REFERENCE_TYPE_OVERRIDES:
+        return REFERENCE_TYPE_OVERRIDES[field_name]
+    stem = pascal_from_hash_field(field_name)
+    if not stem:
+        return ""
+    if stem in {"Item", "ParentItem", "PreviewItem"}:
+        return "DestinyInventoryItemDefinition"
+    return f"Destiny{stem}Definition"
+
+
+def is_reference_hash_field(field_name: str) -> bool:
+    if field_name == "hash" or field_name in NON_REFERENCE_HASH_FIELDS:
+        return False
+    return field_name.endswith("Hash") or field_name.endswith("Hashes")
+
+
+def extract_references(value: Any, path: str = "$", field_name: str = "") -> list[dict[str, Any]]:
+    references: list[dict[str, Any]] = []
+
+    if isinstance(value, dict):
+        for key, child in value.items():
+            references.extend(extract_references(child, f"{path}.{key}", str(key)))
+        return references
+
+    if isinstance(value, list):
+        for index, child in enumerate(value):
+            references.extend(extract_references(child, f"{path}[{index}]", field_name))
+        return references
+
+    if isinstance(value, int) and field_name and is_reference_hash_field(field_name):
+        references.append(
+            {
+                "json_path": path,
+                "field_name": field_name,
+                "target_hash_unsigned": signed_to_unsigned(value),
+                "target_entity_type": infer_reference_type(field_name),
+            }
+        )
+
+    return references
+
+
 def import_definitions(
     source: sqlite3.Connection,
     target: sqlite3.Connection,
     version: str,
     language: str,
-) -> int:
+) -> tuple[int, int]:
     inserted = 0
+    references = 0
     for table in source_tables(source):
         quoted_table = quote_identifier(table)
         columns = {row[1] for row in source.execute(f"pragma table_info({quoted_table})")}
@@ -190,6 +358,7 @@ def import_definitions(
         for row_id, json_blob in source.execute(f"select id, json from {quoted_table}"):
             definition = load_json_blob(json_blob)
             props = display_properties(definition)
+            hash_unsigned = definition_hash(int(row_id), definition)
             raw_json = json.dumps(definition, sort_keys=True, separators=(",", ":"))
             target.execute(
                 """
@@ -212,7 +381,7 @@ def import_definitions(
                     language,
                     table,
                     int(row_id),
-                    definition_hash(int(row_id), definition),
+                    hash_unsigned,
                     str(props.get("name") or ""),
                     str(props.get("description") or ""),
                     str(props.get("icon") or ""),
@@ -221,8 +390,36 @@ def import_definitions(
                     raw_json,
                 ),
             )
+            for reference in extract_references(definition):
+                target.execute(
+                    """
+                    insert or ignore into definition_references (
+                        version,
+                        language,
+                        source_entity_type,
+                        source_hash_signed,
+                        source_hash_unsigned,
+                        json_path,
+                        field_name,
+                        target_hash_unsigned,
+                        target_entity_type
+                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        version,
+                        language,
+                        table,
+                        int(row_id),
+                        hash_unsigned,
+                        str(reference["json_path"]),
+                        str(reference["field_name"]),
+                        int(reference["target_hash_unsigned"]),
+                        str(reference["target_entity_type"]),
+                    ),
+                )
+                references += 1
             inserted += 1
-    return inserted
+    return inserted, references
 
 
 def populate_fts(conn: sqlite3.Connection) -> bool:
@@ -240,6 +437,35 @@ def populate_fts(conn: sqlite3.Connection) -> bool:
     return True
 
 
+def prune_unresolved_reference_types(conn: sqlite3.Connection) -> int:
+    cleared = 0
+    rows = conn.execute(
+        """
+        select distinct target_entity_type
+        from definition_references
+        where target_entity_type != ''
+        """
+    ).fetchall()
+    for row in rows:
+        target_entity_type = str(row[0])
+        exists = conn.execute(
+            "select 1 from definitions where entity_type = ? limit 1",
+            (target_entity_type,),
+        ).fetchone()
+        if exists:
+            continue
+        cursor = conn.execute(
+            """
+            update definition_references
+            set target_entity_type = ''
+            where target_entity_type = ?
+            """,
+            (target_entity_type,),
+        )
+        cleared += cursor.rowcount
+    return cleared
+
+
 def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
     catalog_path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,6 +478,7 @@ def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
     try:
         create_schema(target)
         total = 0
+        reference_total = 0
         downloads = list(iter_downloads(snapshot))
         if not downloads:
             raise RuntimeError(
@@ -264,16 +491,19 @@ def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
             source = sqlite3.connect(sqlite_path)
             try:
                 insert_snapshot(target, snapshot, download, sqlite_path)
-                total += import_definitions(
+                definitions, references = import_definitions(
                     source=source,
                     target=target,
                     version=str(snapshot["version"]),
                     language=language,
                 )
+                total += definitions
+                reference_total += references
             finally:
                 source.close()
 
         fts_enabled = populate_fts(target)
+        unresolved_reference_types = prune_unresolved_reference_types(target)
         target.commit()
     finally:
         target.close()
@@ -285,6 +515,8 @@ def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
         "snapshot_path": str(snapshot_path),
         "version": str(snapshot["version"]),
         "definitions": total,
+        "references": reference_total,
+        "unresolved_reference_types": unresolved_reference_types,
         "fts_enabled": fts_enabled,
     }
 

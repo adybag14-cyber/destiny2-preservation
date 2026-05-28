@@ -52,6 +52,11 @@ def parse_offset(values: dict[str, list[str]]) -> int:
     return max(0, offset)
 
 
+def parse_bool(values: dict[str, list[str]], key: str, default: bool = False) -> bool:
+    raw = values.get(key, [str(default).lower()])[0].lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 def row_summary(row: sqlite3.Row, include_json: bool = False) -> dict[str, Any]:
     result: dict[str, Any] = {
         "version": row["version"],
@@ -68,6 +73,29 @@ def row_summary(row: sqlite3.Row, include_json: bool = False) -> dict[str, Any]:
     if include_json:
         result["definition"] = json.loads(row["json"])
     return result
+
+
+def reference_summary(row: sqlite3.Row) -> dict[str, Any]:
+    target_entity_type = row["target_entity_type"] or row["resolved_target_entity_type"] or ""
+    return {
+        "version": row["version"],
+        "language": row["language"],
+        "json_path": row["json_path"],
+        "field_name": row["field_name"],
+        "source": {
+            "entity_type": row["source_entity_type"],
+            "hash_signed": row["source_hash_signed"],
+            "hash_unsigned": row["source_hash_unsigned"],
+            "name": row["source_name"] or "",
+        },
+        "target": {
+            "entity_type": target_entity_type,
+            "hash_unsigned": row["target_hash_unsigned"],
+            "name": row["target_name"] or "",
+            "description": row["target_description"] or "",
+            "resolved": row["target_name"] is not None,
+        },
+    }
 
 
 def fts_query(value: str) -> str:
@@ -138,6 +166,84 @@ def get_definition(conn: sqlite3.Connection, entity_type: str, hash_value: int) 
     return row_summary(row, include_json=True) if row else None
 
 
+def definition_references(
+    conn: sqlite3.Connection,
+    entity_type: str,
+    hash_value: int,
+    limit: int,
+    offset: int,
+    include_unresolved: bool,
+) -> list[dict[str, Any]]:
+    unresolved_clause = "" if include_unresolved else "and r.target_entity_type != ''"
+    rows = conn.execute(
+        f"""
+        select
+            r.*,
+            s.name as source_name,
+            t.entity_type as resolved_target_entity_type,
+            t.name as target_name,
+            t.description as target_description
+        from definition_references r
+        left join definitions s
+          on s.version = r.version
+         and s.language = r.language
+         and s.entity_type = r.source_entity_type
+         and s.hash_signed = r.source_hash_signed
+        left join definitions t
+          on r.target_entity_type != ''
+         and t.version = r.version
+         and t.language = r.language
+         and t.entity_type = r.target_entity_type
+         and t.hash_unsigned = r.target_hash_unsigned
+        where r.source_entity_type = ?
+          and r.source_hash_unsigned = ?
+          {unresolved_clause}
+        order by r.field_name, r.json_path, r.target_hash_unsigned
+        limit ? offset ?
+        """,
+        (entity_type, hash_value & 0xFFFFFFFF, limit, offset),
+    ).fetchall()
+    return [reference_summary(row) for row in rows]
+
+
+def definition_referenced_by(
+    conn: sqlite3.Connection,
+    entity_type: str,
+    hash_value: int,
+    limit: int,
+    offset: int,
+    include_unresolved: bool,
+) -> list[dict[str, Any]]:
+    unresolved_clause = "or r.target_entity_type = ''" if include_unresolved else ""
+    rows = conn.execute(
+        f"""
+        select
+            r.*,
+            s.name as source_name,
+            t.entity_type as resolved_target_entity_type,
+            t.name as target_name,
+            t.description as target_description
+        from definition_references r
+        left join definitions s
+          on s.version = r.version
+         and s.language = r.language
+         and s.entity_type = r.source_entity_type
+         and s.hash_signed = r.source_hash_signed
+        left join definitions t
+          on t.version = r.version
+         and t.language = r.language
+         and t.entity_type = ?
+         and t.hash_unsigned = r.target_hash_unsigned
+        where r.target_hash_unsigned = ?
+          and (r.target_entity_type = ? {unresolved_clause})
+        order by r.source_entity_type, s.name, r.field_name, r.json_path
+        limit ? offset ?
+        """,
+        (entity_type, hash_value & 0xFFFFFFFF, entity_type, limit, offset),
+    ).fetchall()
+    return [reference_summary(row) for row in rows]
+
+
 def stats(conn: sqlite3.Connection) -> dict[str, Any]:
     snapshots = [dict(row) for row in conn.execute("select * from snapshots order by fetched_at")]
     by_type = [
@@ -152,10 +258,16 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
         )
     ]
     total = sum(row["definitions"] for row in by_type)
+    reference_count = conn.execute("select count(*) from definition_references").fetchone()[0]
+    resolved_reference_count = conn.execute(
+        "select count(*) from definition_references where target_entity_type != ''"
+    ).fetchone()[0]
     return {
         "snapshots": snapshots,
         "definition_count": total,
         "entity_type_count": len(by_type),
+        "reference_count": reference_count,
+        "resolved_reference_count": resolved_reference_count,
         "by_type": by_type,
         "fts_enabled": has_fts(conn),
     }
@@ -171,6 +283,8 @@ def api_index() -> dict[str, Any]:
             "GET /snapshots",
             "GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon&limit=25",
             "GET /definitions/{entity_type}/{hash}",
+            "GET /definitions/{entity_type}/{hash}/references",
+            "GET /definitions/{entity_type}/{hash}/referenced-by",
         ],
     }
 
@@ -231,6 +345,33 @@ class CatalogHandler(BaseHTTPRequestHandler):
                     )
                 }
             )
+            return
+
+        match = re.fullmatch(r"/definitions/([^/]+)/(-?\d+)/(references|referenced-by)", path)
+        if match:
+            entity_type = unquote(match.group(1))
+            hash_value = int(match.group(2))
+            mode = match.group(3)
+            include_unresolved = parse_bool(query, "include_unresolved", default=False)
+            if mode == "references":
+                references = definition_references(
+                    conn,
+                    entity_type,
+                    hash_value,
+                    parse_limit(query),
+                    parse_offset(query),
+                    include_unresolved,
+                )
+            else:
+                references = definition_referenced_by(
+                    conn,
+                    entity_type,
+                    hash_value,
+                    parse_limit(query),
+                    parse_offset(query),
+                    include_unresolved,
+                )
+            self.write_json({"references": references})
             return
 
         match = re.fullmatch(r"/definitions/([^/]+)/(-?\d+)", path)

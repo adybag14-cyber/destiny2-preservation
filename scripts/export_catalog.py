@@ -59,6 +59,10 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
     return {
         "definition_count": sum(row["definitions"] for row in by_type),
         "entity_type_count": len(by_type),
+        "reference_count": conn.execute("select count(*) from definition_references").fetchone()[0],
+        "resolved_reference_count": conn.execute(
+            "select count(*) from definition_references where target_entity_type != ''"
+        ).fetchone()[0],
         "by_type": by_type,
     }
 
@@ -69,7 +73,9 @@ def export_catalog(catalog_path: Path, output_dir: Path, zip_bundle: bool) -> di
         label = safe_name(snapshot_label(conn))
         bundle_dir = output_dir / label
         definitions_dir = bundle_dir / "definitions"
+        references_dir = bundle_dir / "references"
         definitions_dir.mkdir(parents=True, exist_ok=True)
+        references_dir.mkdir(parents=True, exist_ok=True)
 
         snapshots = [dict(row) for row in conn.execute("select * from snapshots order by version, language")]
         write_json(bundle_dir / "snapshots.json", snapshots)
@@ -115,6 +121,37 @@ def export_catalog(catalog_path: Path, output_dir: Path, zip_bundle: bool) -> di
                     record["definition"] = json.loads(record.pop("json"))
                     handle.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
             files.append(str(output_path))
+
+        reference_files: list[str] = []
+        for entity_type in entity_types:
+            output_path = references_dir / f"{safe_name(entity_type)}.jsonl"
+            with output_path.open("w", encoding="utf-8") as handle:
+                rows = conn.execute(
+                    """
+                    select
+                        version,
+                        language,
+                        source_entity_type,
+                        source_hash_signed,
+                        source_hash_unsigned,
+                        json_path,
+                        field_name,
+                        target_hash_unsigned,
+                        target_entity_type
+                    from definition_references
+                    where source_entity_type = ?
+                    order by source_hash_unsigned, field_name, json_path, target_hash_unsigned
+                    """,
+                    (entity_type,),
+                )
+                wrote = False
+                for row in rows:
+                    wrote = True
+                    handle.write(json.dumps(dict(row), sort_keys=True, separators=(",", ":")) + "\n")
+            if output_path.stat().st_size == 0:
+                output_path.unlink()
+            if output_path.exists():
+                reference_files.append(str(output_path))
     finally:
         conn.close()
 
@@ -134,6 +171,8 @@ def export_catalog(catalog_path: Path, output_dir: Path, zip_bundle: bool) -> di
         "definition_count": catalog_stats["definition_count"],
         "entity_type_count": catalog_stats["entity_type_count"],
         "definition_files": len(files),
+        "reference_count": catalog_stats["reference_count"],
+        "reference_files": len(reference_files),
     }
 
 
@@ -158,4 +197,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

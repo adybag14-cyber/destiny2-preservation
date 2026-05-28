@@ -67,7 +67,7 @@ python3 scripts/build_catalog.py
 
 This creates `storage/catalog/catalog.sqlite`, a normalized read-only catalogue
 containing definition type, signed hash, unsigned hash, display text, icon path,
-and raw JSON for each manifest row.
+raw JSON for each manifest row, and generated definition reference links.
 
 ## Serve the local preservation API
 
@@ -81,6 +81,7 @@ Probe it from another shell:
 curl http://127.0.0.1:8765/health
 curl http://127.0.0.1:8765/stats
 curl 'http://127.0.0.1:8765/definitions?type=DestinyInventoryItemDefinition&q=hand%20cannon&limit=5'
+curl 'http://127.0.0.1:8765/definitions/DestinyInventoryItemDefinition/3655393761/referenced-by?limit=5'
 ```
 
 The API is intentionally read-only. It serves archived public metadata for
@@ -115,9 +116,18 @@ python3 scripts/export_catalog.py --zip
 ```
 
 The export writes one JSONL file per manifest definition type under
-`storage/exports/` and optionally creates a ZIP archive. This is the simplest
-format to mirror to cold storage or publish as open metadata where licensing
-allows.
+`storage/exports/`, plus JSONL reference indexes, and optionally creates a ZIP
+archive. This is the simplest format to mirror to cold storage or publish as
+open metadata where licensing allows.
+
+## Diff two catalogues
+
+```bash
+python3 scripts/diff_catalog.py /archive/old/catalog.sqlite storage/catalog/catalog.sqlite --summary-only
+```
+
+Use this after recurring snapshots to identify definitions that were added,
+removed, or changed between preserved manifest versions.
 
 ## Check archive health
 

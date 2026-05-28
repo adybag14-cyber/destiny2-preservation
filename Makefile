@@ -1,4 +1,4 @@
-.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog serve-catalog serve-cleanroom healthcheck test init-db
+.PHONY: archive-manifest archive-manifest-en archive-pages archive-news build-catalog export-catalog diff-catalog serve-catalog serve-cleanroom healthcheck test init-db
 
 archive-manifest:
 	python3 scripts/archive_manifest.py
@@ -17,6 +17,9 @@ build-catalog:
 
 export-catalog:
 	python3 scripts/export_catalog.py --zip
+
+diff-catalog:
+	python3 scripts/diff_catalog.py storage/catalog/catalog.sqlite storage/catalog/catalog.sqlite --summary-only
 
 serve-catalog:
 	python3 scripts/serve_catalog.py

@@ -70,6 +70,8 @@ Useful endpoints:
 - `GET /snapshots`
 - `GET /definitions?type=DestinyInventoryItemDefinition&q=hand cannon`
 - `GET /definitions/DestinyInventoryItemDefinition/3655393761`
+- `GET /definitions/DestinyInventoryItemDefinition/3655393761/referenced-by`
+- `GET /definitions/DestinyActivityDefinition/1234/references`
 
 Container path:
 
@@ -81,6 +83,12 @@ Create an offline JSONL export bundle:
 
 ```bash
 python3 scripts/export_catalog.py --zip
+```
+
+Diff two generated catalogue files:
+
+```bash
+python3 scripts/diff_catalog.py old.sqlite new.sqlite --summary-only
 ```
 
 Check local archive health:
@@ -96,7 +104,8 @@ python3 scripts/healthcheck.py
 - `scripts/archive_bungie_news.py` - optional API-key-based news body archive.
 - `scripts/archive_pages.py` - immutable public web page snapshot tool.
 - `scripts/build_catalog.py` - converts archived manifest SQLite files into a
-  normalized local catalogue.
+  normalized local catalogue, including reverse-reference indexes.
+- `scripts/diff_catalog.py` - compares two generated catalogue SQLite files.
 - `scripts/export_catalog.py` - exports the local catalogue as JSON/JSONL
   bundles for offline mirrors.
 - `scripts/healthcheck.py` - verifies local snapshots, catalogue, exports, and

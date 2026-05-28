@@ -34,12 +34,17 @@ The first implementation uses local SQLite so a single Linux host can rebuild
 and serve the archive without Postgres, MinIO, or a package manager. Postgres
 and object storage remain optional scaling paths.
 
+The catalogue also stores a generated `definition_references` table. It walks
+public manifest JSON for hash reference fields and records both outgoing links
+from a source definition and reverse links back to referenced definitions.
+
 ## 3. Preservation API
 
 Expose local read-only endpoints for tools:
 
 - Snapshot inventory.
 - Definition lookup.
+- Definition reference lookup.
 - Full-text search.
 - Diff between manifest versions.
 - Export bundles for offline mirrors.

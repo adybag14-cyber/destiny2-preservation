@@ -19,6 +19,9 @@
 - Index definitions by type, hash, name, and description. Done locally with
   SQLite and FTS when available.
 - Provide a local read-only HTTP API. Initial dependency-free server added.
+- Index definition relationships and reverse references. Initial generated hash
+  reference index added.
+- Add a manifest diff tool. Initial catalogue-to-catalogue diff added.
 - Export static JSON bundles.
 
 ## Phase 3: Public web archive
