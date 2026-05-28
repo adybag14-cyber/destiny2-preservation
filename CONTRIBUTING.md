@@ -19,6 +19,15 @@ This project accepts preservation work that can be maintained in the open.
 - Anti-cheat, DRM, authentication, entitlement, or encryption bypasses.
 - Code intended to make the retail Destiny 2 client connect to a private server.
 
+Run the policy scanner before opening changes:
+
+```bash
+python3 scripts/policy_scan.py
+```
+
+CI rejects tracked packet captures, client dumps, extracted asset extensions,
+and unusually large tracked files.
+
 ## Data policy
 
 Code in this repository is MIT licensed unless stated otherwise. Archived public
@@ -32,4 +41,3 @@ High-level notes should describe observable behavior without implementation
 secrets. Good notes describe concepts like "three-player cooperative activity
 with staged encounters." Bad notes include packet formats, decrypted payloads,
 memory offsets, or proprietary scripts.
-

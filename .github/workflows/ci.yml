@@ -15,10 +15,12 @@ jobs:
       - name: Compile scripts
         run: |
           python -m py_compile scripts/*.py
+      - name: Policy scan
+        run: |
+          python scripts/policy_scan.py
       - name: Run tests
         run: |
           python -m unittest discover -s tests
       - name: Validate compose file
         run: |
           docker compose config
-

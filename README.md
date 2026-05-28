@@ -99,6 +99,7 @@ python3 scripts/diff_catalog.py old.sqlite new.sqlite --summary-only
 Check local archive health:
 
 ```bash
+python3 scripts/policy_scan.py
 python3 scripts/integrity.py create
 python3 scripts/build_archive_index.py build
 python3 scripts/healthcheck.py
@@ -141,6 +142,8 @@ integrity ledgers and backups because they duplicate rebuildable artifacts.
   page archives.
 - `scripts/build_archive_index.py` - creates a JSON/HTML inventory of archived
   artifacts and verifies listed checksums.
+- `scripts/policy_scan.py` - rejects prohibited tracked packet captures, client
+  dumps, extracted assets, and oversized source files.
 - `scripts/integrity.py` - creates and verifies SHA-256 ledgers for storage.
 - `scripts/backup_archive.py` - packs, verifies, and restores storage ZIP
   backups.

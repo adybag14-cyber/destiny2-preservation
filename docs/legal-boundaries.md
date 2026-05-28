@@ -40,3 +40,7 @@ The repository's source code is open source. Archived Bungie metadata, page
 snapshots, names, text, and media paths remain owned by their original
 rightsholders and may carry separate terms. Treat local archives as preservation
 inputs, and review redistribution rights before publishing generated bundles.
+
+`scripts/policy_scan.py` enforces a source-control guardrail against committing
+packet captures, client dumps, extracted assets, and oversized binary-like
+files.
