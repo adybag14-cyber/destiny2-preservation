@@ -28,10 +28,13 @@ services:
       - "8770"
       - --world
       - data/cleanroom/world.json
+      - --state
+      - storage/cleanroom/state.json
     ports:
       - "8770:8770"
     volumes:
       - ./data:/app/data:ro
+      - ./storage:/app/storage
 
   postgres:
     image: postgres:16-alpine

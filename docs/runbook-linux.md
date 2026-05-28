@@ -146,6 +146,9 @@ The health check verifies the latest manifest snapshot, extracted SQLite file,
 local catalogue, offline export bundle, public page archive metadata, and
 SHA-256 integrity ledger.
 
+The integrity ledger excludes mutable clean-room state by default. Backups still
+include `storage/cleanroom/` so local simulation progress can be migrated.
+
 ## Create and verify a cold-storage backup
 
 ```bash
@@ -173,6 +176,9 @@ Probe it from another shell:
 ```bash
 curl http://127.0.0.1:8770/world
 curl http://127.0.0.1:8770/activities
+curl -X POST http://127.0.0.1:8770/profiles \
+  -H 'Content-Type: application/json' \
+  -d '{"display_name":"Local Archivist"}'
 ```
 
 This service uses only original data from `data/cleanroom/world.json`. It is the

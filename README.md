@@ -107,6 +107,9 @@ python3 scripts/backup_archive.py pack
 python3 scripts/backup_archive.py verify storage/backups/storage-backup-YYYYMMDDTHHMMSSZ.zip
 ```
 
+The integrity ledger is for immutable archive artifacts and excludes mutable
+clean-room state by default. ZIP backups include clean-room state.
+
 ## Repository layout
 
 - `CONTRIBUTING.md` - contribution rules for lawful preservation work.
@@ -152,6 +155,14 @@ python3 scripts/serve_cleanroom.py
 
 It serves only data from `data/cleanroom/world.json`. This is a legal foundation
 for future mechanics experiments, not a retail-client protocol target.
+
+Create a local clean-room profile:
+
+```bash
+curl -X POST http://127.0.0.1:8770/profiles \
+  -H 'Content-Type: application/json' \
+  -d '{"display_name":"Local Archivist"}'
+```
 
 Container path:
 

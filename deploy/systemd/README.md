@@ -28,6 +28,19 @@ curl http://127.0.0.1:8765/stats
 The service is read-only and binds to localhost by default. Put a reverse proxy
 in front of it only if you want LAN access.
 
+## Run clean-room simulation service
+
+The clean-room service stores original local simulation state under
+`/opt/d2-preservation/storage/cleanroom/state.json`.
+
+```bash
+/usr/bin/python3 /opt/d2-preservation/scripts/serve_cleanroom.py \
+  --host 127.0.0.1 \
+  --port 8770 \
+  --world /opt/d2-preservation/data/cleanroom/world.json \
+  --state /opt/d2-preservation/storage/cleanroom/state.json
+```
+
 ## Install refresh timer
 
 The refresh service writes to `/opt/d2-preservation/storage` and runs:

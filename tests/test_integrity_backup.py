@@ -36,7 +36,7 @@ class IntegrityBackupTests(unittest.TestCase):
             manifest = integrity.create_manifest(
                 storage,
                 manifest_path,
-                exclude_prefixes=("backups/", "integrity/"),
+                exclude_prefixes=("backups/", "cleanroom/", "integrity/"),
             )
             self.assertEqual(manifest["file_count"], 1)
 
@@ -81,4 +81,3 @@ class IntegrityBackupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

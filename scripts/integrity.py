@@ -14,7 +14,7 @@ from typing import Any, Iterable
 
 DEFAULT_ROOT = Path("storage")
 DEFAULT_MANIFEST = Path("storage/integrity/latest.json")
-DEFAULT_EXCLUDE_PREFIXES = ("backups/", "integrity/")
+DEFAULT_EXCLUDE_PREFIXES = ("backups/", "cleanroom/", "integrity/")
 
 
 def utc_now_iso() -> str:
@@ -158,4 +158,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

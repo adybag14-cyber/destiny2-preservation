@@ -17,6 +17,8 @@ DEFAULT_CATALOG = Path("storage/catalog/catalog.sqlite")
 DEFAULT_EXPORTS = Path("storage/exports")
 DEFAULT_INTEGRITY_MANIFEST = Path("storage/integrity/latest.json")
 DEFAULT_PAGES_LATEST = Path("storage/pages/latest.json")
+DEFAULT_CLEANROOM_WORLD = Path("data/cleanroom/world.json")
+DEFAULT_CLEANROOM_STATE = Path("storage/cleanroom/state.json")
 
 
 def sha256_file(path: Path) -> str:
@@ -144,10 +146,38 @@ def check_integrity(root: Path, manifest_path: Path) -> dict[str, Any]:
     }
 
 
+def check_cleanroom(world_path: Path, state_path: Path) -> dict[str, Any]:
+    if not world_path.exists():
+        return {"ok": False, "error": f"missing clean-room world: {world_path}"}
+    world = json.loads(world_path.read_text(encoding="utf-8"))
+    activities = world.get("activities") if isinstance(world.get("activities"), list) else []
+    items = world.get("items") if isinstance(world.get("items"), list) else []
+    state_ok = True
+    state_summary: dict[str, Any] | None = None
+    if state_path.exists():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state_ok = isinstance(state, dict) and isinstance(state.get("profiles", []), list)
+        state_summary = {
+            "profiles": len(state.get("profiles", [])),
+            "sessions": len(state.get("sessions", [])),
+            "events": len(state.get("events", [])),
+        }
+    return {
+        "ok": bool(activities) and bool(items) and state_ok,
+        "world_path": str(world_path),
+        "activities": len(activities),
+        "items": len(items),
+        "state_path": str(state_path),
+        "state_exists": state_path.exists(),
+        "state": state_summary,
+    }
+
+
 def run_healthcheck(args: argparse.Namespace) -> dict[str, Any]:
     checks = {
         "manifest": check_manifest(Path(args.manifest_latest)),
         "catalog": check_catalog(Path(args.catalog)),
+        "cleanroom": check_cleanroom(Path(args.cleanroom_world), Path(args.cleanroom_state)),
         "exports": check_exports(Path(args.exports_dir)),
         "integrity": check_integrity(Path(args.storage_root), Path(args.integrity_manifest)),
         "pages": check_pages(Path(args.pages_latest)),
@@ -166,6 +196,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--storage-root", default="storage")
     parser.add_argument("--integrity-manifest", default=str(DEFAULT_INTEGRITY_MANIFEST))
     parser.add_argument("--pages-latest", default=str(DEFAULT_PAGES_LATEST))
+    parser.add_argument("--cleanroom-world", default=str(DEFAULT_CLEANROOM_WORLD))
+    parser.add_argument("--cleanroom-state", default=str(DEFAULT_CLEANROOM_STATE))
     return parser
 
 

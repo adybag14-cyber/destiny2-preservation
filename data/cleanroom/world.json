@@ -9,21 +9,79 @@
     "power_floor": 0,
     "power_ceiling": 100
   },
+  "items": [
+    {
+      "id": "archive-token",
+      "display_name": "Archive Token",
+      "item_type": "currency",
+      "description": "Original clean-room progression marker for local experiments."
+    },
+    {
+      "id": "range-calibrator",
+      "display_name": "Range Calibrator",
+      "item_type": "tool",
+      "description": "Original test item awarded by the Archive Range."
+    },
+    {
+      "id": "team-signal",
+      "display_name": "Team Signal",
+      "item_type": "tool",
+      "description": "Original test item awarded by cooperative activity completion."
+    }
+  ],
   "activities": [
     {
       "id": "range-001",
       "display_name": "Archive Range",
       "activity_type": "training",
       "recommended_players": 1,
-      "description": "Original test activity for movement, inventory, and encounter-state prototypes."
+      "description": "Original test activity for movement, inventory, and encounter-state prototypes.",
+      "objectives": [
+        {
+          "id": "range-scan",
+          "display_name": "Scan the range",
+          "target": 1
+        }
+      ],
+      "completion_rewards": [
+        {
+          "item_id": "range-calibrator",
+          "quantity": 1
+        },
+        {
+          "item_id": "archive-token",
+          "quantity": 3
+        }
+      ]
     },
     {
       "id": "arena-001",
       "display_name": "Fireteam Arena",
       "activity_type": "cooperative",
       "recommended_players": 3,
-      "description": "Original cooperative loop for clean-room encounter experiments."
+      "description": "Original cooperative loop for clean-room encounter experiments.",
+      "objectives": [
+        {
+          "id": "arena-link",
+          "display_name": "Establish team link",
+          "target": 1
+        },
+        {
+          "id": "arena-clear",
+          "display_name": "Clear the arena",
+          "target": 1
+        }
+      ],
+      "completion_rewards": [
+        {
+          "item_id": "team-signal",
+          "quantity": 1
+        },
+        {
+          "item_id": "archive-token",
+          "quantity": 5
+        }
+      ]
     }
   ]
 }
-

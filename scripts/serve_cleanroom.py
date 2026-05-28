@@ -17,6 +17,22 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from cleanroom_state import (  # noqa: E402
+    DEFAULT_STATE,
+    StateStore,
+    activity_by_id,
+    complete_session,
+    create_profile,
+    profile_by_id,
+    session_by_id,
+    start_session,
+    state_summary,
+    validate_world,
+)
 
 DEFAULT_WORLD = Path("data/cleanroom/world.json")
 
@@ -25,18 +41,8 @@ def load_world(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise RuntimeError(f"Clean-room world file does not exist: {path}")
     world = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(world, dict):
-        raise RuntimeError("Clean-room world file must contain a JSON object")
-    if "activities" not in world or not isinstance(world["activities"], list):
-        raise RuntimeError("Clean-room world file must contain an activities array")
+    validate_world(world)
     return world
-
-
-def activity_by_id(world: dict[str, Any], activity_id: str) -> dict[str, Any] | None:
-    for activity in world.get("activities", []):
-        if isinstance(activity, dict) and activity.get("id") == activity_id:
-            return activity
-    return None
 
 
 def api_index() -> dict[str, Any]:
@@ -48,6 +54,15 @@ def api_index() -> dict[str, Any]:
             "GET /world",
             "GET /activities",
             "GET /activities/{id}",
+            "GET /state",
+            "GET /profiles",
+            "GET /profiles/{id}",
+            "GET /profiles/{id}/inventory",
+            "GET /sessions",
+            "GET /sessions/{id}",
+            "POST /profiles",
+            "POST /profiles/{id}/sessions",
+            "POST /sessions/{id}/complete",
         ],
     }
 
@@ -58,12 +73,23 @@ class CleanroomHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         try:
             self.route_get()
+        except RuntimeError as exc:
+            self.write_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+        except Exception as exc:
+            self.write_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_POST(self) -> None:
+        try:
+            self.route_post()
+        except RuntimeError as exc:
+            self.write_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
         except Exception as exc:
             self.write_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def route_get(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
         world: dict[str, Any] = self.server.cleanroom_world  # type: ignore[attr-defined]
+        store: StateStore = self.server.cleanroom_store  # type: ignore[attr-defined]
 
         if path == "/":
             self.write_json(api_index())
@@ -81,6 +107,48 @@ class CleanroomHandler(BaseHTTPRequestHandler):
             self.write_json({"activities": world.get("activities", [])})
             return
 
+        if path == "/state":
+            self.write_json({"state": state_summary(store.load())})
+            return
+
+        if path == "/profiles":
+            self.write_json({"profiles": store.load().get("profiles", [])})
+            return
+
+        match = re.fullmatch(r"/profiles/([^/]+)", path)
+        if match:
+            state = store.load()
+            profile = profile_by_id(state, unquote(match.group(1)))
+            if profile is None:
+                self.write_json({"error": "profile not found"}, HTTPStatus.NOT_FOUND)
+                return
+            self.write_json(profile)
+            return
+
+        match = re.fullmatch(r"/profiles/([^/]+)/inventory", path)
+        if match:
+            state = store.load()
+            profile = profile_by_id(state, unquote(match.group(1)))
+            if profile is None:
+                self.write_json({"error": "profile not found"}, HTTPStatus.NOT_FOUND)
+                return
+            self.write_json({"inventory": profile.get("inventory", [])})
+            return
+
+        if path == "/sessions":
+            self.write_json({"sessions": store.load().get("sessions", [])})
+            return
+
+        match = re.fullmatch(r"/sessions/([^/]+)", path)
+        if match:
+            state = store.load()
+            session = session_by_id(state, unquote(match.group(1)))
+            if session is None:
+                self.write_json({"error": "session not found"}, HTTPStatus.NOT_FOUND)
+                return
+            self.write_json(session)
+            return
+
         match = re.fullmatch(r"/activities/([^/]+)", path)
         if match:
             activity = activity_by_id(world, unquote(match.group(1)))
@@ -91,6 +159,45 @@ class CleanroomHandler(BaseHTTPRequestHandler):
             return
 
         self.write_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def route_post(self) -> None:
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        world: dict[str, Any] = self.server.cleanroom_world  # type: ignore[attr-defined]
+        store: StateStore = self.server.cleanroom_store  # type: ignore[attr-defined]
+        body = self.read_json_body()
+
+        if path == "/profiles":
+            profile = store.update(lambda state: create_profile(state, str(body.get("display_name", ""))))
+            self.write_json(profile, HTTPStatus.CREATED)
+            return
+
+        match = re.fullmatch(r"/profiles/([^/]+)/sessions", path)
+        if match:
+            profile_id = unquote(match.group(1))
+            activity_id = str(body.get("activity_id", ""))
+            session = store.update(lambda state: start_session(state, world, profile_id, activity_id))
+            self.write_json(session, HTTPStatus.CREATED)
+            return
+
+        match = re.fullmatch(r"/sessions/([^/]+)/complete", path)
+        if match:
+            session_id = unquote(match.group(1))
+            session = store.update(lambda state: complete_session(state, world, session_id))
+            self.write_json(session)
+            return
+
+        self.write_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+    def read_json_body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        if length > 65536:
+            raise RuntimeError("request body too large")
+        if length == 0:
+            return {}
+        payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise RuntimeError("request body must be a JSON object")
+        return payload
 
     def write_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
         data = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
@@ -109,6 +216,7 @@ class CleanroomHandler(BaseHTTPRequestHandler):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Serve the clean-room simulation scaffold.")
     parser.add_argument("--world", default=str(DEFAULT_WORLD), help="Clean-room world JSON path.")
+    parser.add_argument("--state", default=str(DEFAULT_STATE), help="Clean-room state JSON path.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host.")
     parser.add_argument("--port", type=int, default=8770, help="Bind port.")
     return parser
@@ -124,7 +232,11 @@ def main() -> int:
 
     server = ThreadingHTTPServer((args.host, args.port), CleanroomHandler)
     server.cleanroom_world = world  # type: ignore[attr-defined]
-    print(f"Serving clean-room world {args.world} on http://{args.host}:{args.port}", flush=True)
+    server.cleanroom_store = StateStore(Path(args.state))  # type: ignore[attr-defined]
+    print(
+        f"Serving clean-room world {args.world} with state {args.state} on http://{args.host}:{args.port}",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -136,4 +248,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
