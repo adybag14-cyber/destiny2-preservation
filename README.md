@@ -103,6 +103,7 @@ python3 scripts/healthcheck.py
 - `scripts/serve_catalog.py` - dependency-free read-only HTTP API for the
   catalogue.
 - `deploy/systemd/` - Linux service template for the catalogue API.
+  Also includes a daily refresh timer for unattended home-server archival.
 - `docs/legal-boundaries.md` - explicit lines this project will not cross.
 - `docs/architecture.md` - preservation system shape.
 - `docs/roadmap.md` - staged preservation plan.

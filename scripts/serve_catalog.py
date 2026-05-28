@@ -188,7 +188,19 @@ class CatalogHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         query = parse_qs(parsed.query)
-        conn: sqlite3.Connection = self.server.catalog_conn  # type: ignore[attr-defined]
+        catalog_path: Path = self.server.catalog_path  # type: ignore[attr-defined]
+        conn = connect(catalog_path)
+        try:
+            self.route_with_connection(path, query, conn)
+        finally:
+            conn.close()
+
+    def route_with_connection(
+        self,
+        path: str,
+        query: dict[str, list[str]],
+        conn: sqlite3.Connection,
+    ) -> None:
 
         if path == "/":
             self.write_json(api_index())
@@ -260,12 +272,13 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         conn = connect(Path(args.catalog))
+        conn.close()
     except Exception as exc:
         print(f"serve_catalog: {exc}", file=sys.stderr)
         return 1
 
     server = ThreadingHTTPServer((args.host, args.port), CatalogHandler)
-    server.catalog_conn = conn  # type: ignore[attr-defined]
+    server.catalog_path = Path(args.catalog)  # type: ignore[attr-defined]
     print(f"Serving {args.catalog} on http://{args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()
@@ -273,10 +286,8 @@ def main() -> int:
         pass
     finally:
         server.server_close()
-        conn.close()
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

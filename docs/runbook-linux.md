@@ -102,6 +102,12 @@ For a persistent Linux host, use `deploy/systemd/d2-preservation-api.service`.
 The unit assumes the repository lives at `/opt/d2-preservation` and the service
 user is `d2preserve`; see `deploy/systemd/README.md`.
 
+For unattended refreshes, install
+`deploy/systemd/d2-preservation-refresh.service` and
+`deploy/systemd/d2-preservation-refresh.timer`. The timer refreshes public
+snapshots daily, rebuilds the local catalogue, exports a ZIP mirror, and runs
+the healthcheck.
+
 ## Export an offline mirror bundle
 
 ```bash

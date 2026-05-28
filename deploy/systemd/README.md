@@ -28,3 +28,29 @@ curl http://127.0.0.1:8765/stats
 The service is read-only and binds to localhost by default. Put a reverse proxy
 in front of it only if you want LAN access.
 
+## Install refresh timer
+
+The refresh service writes to `/opt/d2-preservation/storage` and runs:
+
+1. Manifest archive.
+2. Public page archive.
+3. Catalogue rebuild.
+4. Offline export.
+5. Healthcheck.
+
+```bash
+sudo cp deploy/systemd/d2-preservation-refresh.service /etc/systemd/system/
+sudo cp deploy/systemd/d2-preservation-refresh.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now d2-preservation-refresh.timer
+```
+
+Run one refresh immediately:
+
+```bash
+sudo systemctl start d2-preservation-refresh.service
+sudo journalctl -u d2-preservation-refresh.service -n 100 --no-pager
+```
+
+If you want the optional Bungie news-body archive, set `BUNGIE_API_KEY` in a
+systemd environment file and add `archive_bungie_news.py` to the refresh service.

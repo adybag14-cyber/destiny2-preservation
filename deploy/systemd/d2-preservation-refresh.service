@@ -1,0 +1,23 @@
+[Unit]
+Description=Refresh Destiny 2 preservation archives
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=d2preserve
+Group=d2preserve
+WorkingDirectory=/opt/d2-preservation
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/archive_manifest.py --download-world --language en
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/archive_pages.py
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/build_catalog.py
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/export_catalog.py --zip
+ExecStart=/usr/bin/python3 /opt/d2-preservation/scripts/healthcheck.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/d2-preservation/storage
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+

@@ -243,11 +243,12 @@ def populate_fts(conn: sqlite3.Connection) -> bool:
 def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
     catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = catalog_path.with_name(f"{catalog_path.name}.tmp")
 
-    if catalog_path.exists():
-        catalog_path.unlink()
+    if temp_path.exists():
+        temp_path.unlink()
 
-    target = sqlite3.connect(catalog_path)
+    target = sqlite3.connect(temp_path)
     try:
         create_schema(target)
         total = 0
@@ -276,6 +277,8 @@ def build_catalog(snapshot_path: Path, catalog_path: Path) -> dict[str, Any]:
         target.commit()
     finally:
         target.close()
+
+    temp_path.replace(catalog_path)
 
     return {
         "catalog_path": str(catalog_path),
